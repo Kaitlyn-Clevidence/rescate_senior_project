@@ -1,9 +1,8 @@
 // Author(s): Kaitlyn Clevidence
 // Start date: 2026-11-07
-// Last updated: 2026-11-07
-// P4: Prototype 
+// Last updated: 2026-11-28
+// P5: MVP
 // Purpose: tests the web app using a fake API and localStorage; 
-// uses Vitest and React Testing Library
 
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -34,7 +33,6 @@ function json(body: unknown, status = 200) {
   })
 }
 
-// Replace fetch with a fake that answers from a table of routes.
 const fetchMock = vi.fn()
 function mockRoutes(routes: Record<string, () => Response>) {
   fetchMock.mockImplementation(async (url: string) =>
@@ -86,12 +84,17 @@ describe('navigation menus', () => {
 
     const navigation = screen.getByRole('navigation', { name: 'Open navigation menu' })
     expect(navigation).toHaveAttribute('data-state', 'open')
-    expect(within(navigation).getByRole('link', { name: 'View Charts' })).toHaveAttribute('href', '#chart-results')
     expect(within(navigation).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#preferences')
-    expect(within(navigation).getByRole('button', { name: 'New Chart' })).toBeDisabled()
+    expect(within(navigation).getByRole('button', { name: 'New Chart' })).toBeEnabled()
     expect(within(navigation).getByRole('button', { name: 'Insights' })).toBeDisabled()
 
-    await user.click(within(navigation).getByRole('link', { name: 'View Charts' }))
+    await user.click(within(navigation).getByRole('button', { name: 'New Chart' }))
+    expect(screen.getByRole('button', { name: 'New chart' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(navigationTrigger)
+    expect(navigation).toHaveAttribute('data-state', 'open')
+    await user.click(within(navigation).getByRole('button', { name: 'View Charts' }))
+    expect(screen.getByRole('button', { name: 'Look up' })).toHaveAttribute('aria-pressed', 'true')
     expect(navigationTrigger).toHaveAttribute('aria-expanded', 'false')
     expect(navigation).toHaveAttribute('data-state', 'closing')
     expect(navigation).toHaveAttribute('aria-hidden', 'true')
@@ -100,6 +103,104 @@ describe('navigation menus', () => {
     expect(screen.getByText('User Name')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#preferences')
     expect(screen.getByRole('button', { name: 'Logout' })).toBeDisabled()
+  })
+})
+
+const detail = {
+  chart_id: 2,
+  call_type: 'clinic',
+  nature_of_call: 'bp_check',
+  encounter_date: '2024-02-20T12:00:00.000Z',
+  narrative: 'Detailed narrative text',
+  created_by_name: 'Demo Provider One',
+  patient: { first_name: 'Aidan', birth_date: '1985-08-20' },
+  clinic: { reason_for_visit: 'pressure check' },
+  sections: { vitals: [{ heart_rate: 77 }] },
+}
+const natureList = [{ code: 'bp_check', label_en: 'B/P check', label_es: 'Control de presión', has_short_form: true, call_types: ['clinic'] }]
+
+describe('opening a chart from the list', () => {
+  beforeEach(() => {
+    mockRoutes({
+      '/api/patients/3': () => json(patient),
+      '/api/patients/3/charts': () => json([chart]),
+      '/api/charts/2': () => json(chart),
+      '/api/charts/2/detail': () => json(detail),
+      '/api/form/natures': () => json(natureList),
+    })
+  })
+
+  it('shows every detail of a listed chart in a window, then closes it', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await search(user, '3')
+    expect(await screen.findByText('Click a chart to see all of its details.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Open chart 2' }))
+
+    const dialog = await screen.findByRole('dialog', { name: /Saved chart #2/ })
+    expect(await within(dialog).findByText('Detailed narrative text')).toBeInTheDocument()
+    expect(within(dialog).getByText('Vital signs')).toBeInTheDocument()
+    expect(within(dialog).getByText('Demo Provider One')).toBeInTheDocument()
+    await within(dialog).findByText('B/P check')
+    expect(fetchMock).toHaveBeenCalledWith('/api/charts/2/detail', expect.anything())
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    
+    expect(screen.getByText('Vehicle Accident')).toBeInTheDocument()
+  })
+
+  it('says so when the chart cannot be loaded, and works in Spanish', async () => {
+    mockRoutes({
+      '/api/patients/3': () => json(patient),
+      '/api/patients/3/charts': () => json([chart]),
+      '/api/charts/2/detail': () => json({ error: 'demo_mode_disabled' }, 403),
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('switch'))
+    await user.clear(screen.getByRole('textbox'))
+    await user.type(screen.getByRole('textbox'), '3')
+    await user.click(screen.getByRole('button', { name: 'Ver expediente del paciente' }))
+    await screen.findByText('Haga clic en un expediente para ver todos sus detalles.')
+
+    await user.click(screen.getByRole('button', { name: 'Abrir expediente 2' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('No se pudo cargar el expediente guardado.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Cerrar' })).toBeInTheDocument()
+  })
+
+  it('opens a chart found by its number with a See details button', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await searchByChart(user, '2')
+    await screen.findByText('Vehicle Accident')
+
+    await user.click(screen.getByRole('button', { name: 'See details' }))
+
+    expect(await screen.findByRole('dialog', { name: /Saved chart #2/ })).toBeInTheDocument()
+    expect(await screen.findByText('Detailed narrative text')).toBeInTheDocument()
+  })
+
+  it('does not show the previous chart while the next one loads', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await search(user, '3')
+    await user.click(await screen.findByRole('button', { name: 'Open chart 2' }))
+    await screen.findByText('Detailed narrative text')
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    mockRoutes({
+      '/api/patients/3': () => json(patient),
+      '/api/patients/3/charts': () => json([chart]),
+      '/api/charts/2/detail': () => new Response(null, { status: 500 }),
+    })
+    await user.click(screen.getByRole('button', { name: 'Open chart 2' }))
+    expect(await screen.findByText('The saved chart could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByText('Detailed narrative text')).toBeNull()
   })
 })
 

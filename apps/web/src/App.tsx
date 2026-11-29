@@ -1,11 +1,15 @@
 // Author(s): Aidan Madonna, Kaitlyn Clevidence
 // Start date: 2026-11-05
-// Last updated: 2026-11-07
+// Last updated: 2026-11-28
 // P4: Prototype 
 // Purpose: main entry point for the web app; 
 // handles the UI and fetches data from the API
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Alert, Box, Button, CardActionArea, Paper, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { ChartDetailDialog } from './chartForm/ChartDetailDialog'
+import { ChartFormPage } from './chartForm/ChartFormPage'
+import ThemeBridge from './theme/ThemeBridge'
 import './App.css'
 
 type Record_ = Record<string, unknown>
@@ -13,6 +17,7 @@ type Language = 'en' | 'es'
 type Lookup = 'patients' | 'charts'
 type Theme = 'system' | 'light' | 'dark'
 type MenuState = 'closed' | 'open' | 'closing'
+type View = 'lookup' | 'chart'
 
 const THEME_KEY = 'rescate:theme'
 
@@ -38,7 +43,6 @@ const CHART_CACHE_TTL = 30 * 60 * 1000
 const copy = {
   en: {
     chart: 'Patient Chart',
-    intro: 'View the patient record for the next encounter.',
     loading: 'Loading...',
     seeChart: 'See Patient Chart',
     empty: 'Patient details will appear here.',
@@ -68,10 +72,12 @@ const copy = {
     userName: 'User Name',
     logout: 'Logout',
     unavailable: 'This page or action has not been implemented yet.',
+    openHint: 'Click a chart to see all of its details.',
+    seeDetails: 'See details',
+    openChart: 'Open chart',
   },
   es: {
     chart: 'Expediente del paciente',
-    intro: 'Consulte el expediente del paciente para el próximo encuentro.',
     loading: 'Cargando...',
     seeChart: 'Ver expediente del paciente',
     empty: 'Los datos del paciente aparecerán aquí.',
@@ -101,6 +107,9 @@ const copy = {
     userName: 'Nombre de usuario',
     logout: 'Cerrar sesión',
     unavailable: 'Esta página o acción todavía no está disponible.',
+    openHint: 'Haga clic en un expediente para ver todos sus detalles.',
+    seeDetails: 'Ver detalles',
+    openChart: 'Abrir expediente',
   },
 } as const
 
@@ -201,7 +210,6 @@ function App() {
   const [lookup, setLookup] = useState<Lookup>(initialCache?.lookup ?? 'patients')
   const [idInput, setIdInput] = useState(initialCache?.id ?? '1')
   const [charts, setCharts] = useState<Record_[]>(initialCache?.charts ?? [])
-  // which lookup produced the results on screen (the dropdown can change before searching)
   const [shownLookup, setShownLookup] = useState<Lookup | null>(
     initialCache?.lookup ?? null,
   )
@@ -236,6 +244,8 @@ function App() {
       document.removeEventListener('keydown', closeMenusOnEscape)
     }
   }, [])
+  const [view, setView] = useState<View>('lookup')
+  const [openChartId, setOpenChartId] = useState<number | null>(null)
 
   useEffect(() => {
     const root = document.documentElement
@@ -246,7 +256,7 @@ function App() {
       if (theme === 'system') localStorage.removeItem(THEME_KEY)
       else localStorage.setItem(THEME_KEY, theme)
     } catch {
-      // storage unavailable (private browsing); the choice just won't persist
+      // storage unavailable (private browsing); the choice won't persist
     }
   }, [theme])
 
@@ -346,9 +356,25 @@ function App() {
     }
   }
 
+  const showRecord = (data: Record_) => (
+    <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))', gap: 2, m: 0 }}>
+      {Object.entries(data).map(([field, value]) => (
+        <Box key={field}>
+          <Typography component="dt" variant="overline" color="text.secondary" sx={{ fontWeight: 700, lineHeight: 1.5, display: 'block' }}>
+            {field.replaceAll('_', ' ')}
+          </Typography>
+          <Typography component="dd" sx={{ m: 0, mt: 0.25, overflowWrap: 'anywhere' }}>
+            {formatValue(field, value, language)}
+          </Typography>
+        </Box>
+      ))}
+    </Box>
+  )
+
   return (
+    <ThemeBridge>
     <div className="app-shell">
-      <header className="topbar">
+      <Box component="header" className="topbar" sx={{ bgcolor: 'action.selected', color: 'text.primary' }}>
         <div className="navigation-menu" ref={navigationRef}>
           <button
             type="button"
@@ -366,28 +392,38 @@ function App() {
             </svg>
           </button>
           {navigationMenuState !== 'closed' && (
-            <nav
+            <Box
+              component="nav"
               id="navigation-dropdown"
               className="dropdown-menu"
               aria-label={text.openNavigation}
               aria-hidden={navigationMenuState === 'closing'}
               data-state={navigationMenuState}
+              sx={{ bgcolor: 'background.paper', color: 'text.primary', borderColor: 'primary.main' }}
               onAnimationEnd={() =>
                 setNavigationMenuState((state) => state === 'closing' ? 'closed' : state)
               }
             >
-              {/* TODO: Link to a chart-creation page when the new web app adds that route. */}
-              <button type="button" className="dropdown-placeholder" disabled title={text.unavailable}>
+              <button type="button" className="dropdown-link" onClick={() => {
+                setView('chart')
+                setNavigationMenuState('closing')
+              }}>
                 {text.newChart}
               </button>
-              <a className="dropdown-link" href="#viewCharts" onClick={() => setNavigationMenuState('closing')}>
+              <button type="button" className="dropdown-link" onClick={() => {
+                setView('lookup')
+                setNavigationMenuState('closing')
+              }}>
                 {text.viewCharts}
+              </button>
+              <a className="dropdown-link" href="#preferences" onClick={() => setNavigationMenuState('closing')}>
+                {text.settings}
               </a>
               {/* TODO: Link to the insights page when the new web app adds that route. */}
-              <button type="button" className="dropdown-placeholder" disabled title={text.unavailable}>
+              <button type="button" className="dropdown-link dropdown-placeholder" disabled title={text.unavailable}>
                 {text.insights}
               </button>
-            </nav>
+            </Box>
           )}
         </div>
         <span className="brand-mark" aria-hidden="true">R</span>
@@ -411,11 +447,12 @@ function App() {
             </svg>
           </button>
           {accountMenuState !== 'closed' && (
-            <div
+            <Box
               id="account-dropdown"
               className="dropdown-menu account-dropdown"
               aria-hidden={accountMenuState === 'closing'}
               data-state={accountMenuState}
+              sx={{ bgcolor: 'background.paper', color: 'text.primary', borderColor: 'primary.main' }}
               onAnimationEnd={() =>
                 setAccountMenuState((state) => state === 'closing' ? 'closed' : state)
               }
@@ -429,114 +466,154 @@ function App() {
               <button type="button" className="dropdown-placeholder" disabled title={text.unavailable}>
                 {text.logout}
               </button>
-            </div>
+            </Box>
           )}
         </div>
-      </header>
-      <main className="app">
-      <nav id="preferences" className="language-toggle" aria-label="Language and theme settings">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={language === 'es'}
-          aria-label={`${text.english} / ${text.spanish}`}
-          className="lang-switch"
-          onClick={() => setLanguage(language === 'en' ? 'es' : 'en')}
-        >
-          <span className="lang-switch-thumb" aria-hidden="true" />
-          <span className="lang-switch-option" aria-hidden="true">EN</span>
-          <span className="lang-switch-option" aria-hidden="true">ES</span>
-        </button>
-        <span className="theme-toggle" role="group" aria-label={text.themeLabel}>
-          {(['system', 'light', 'dark'] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              className={theme === option ? 'language-button active' : 'language-button'}
-              aria-pressed={theme === option}
-              onClick={() => setTheme(option)}
-            >
-              {option === 'system'
-                ? text.themeSystem
-                : option === 'light'
-                  ? text.themeLight
-                  : text.themeDark}
-            </button>
-          ))}
-        </span>
-      </nav>
-      <header className="header">
-        <p className="eyebrow">Rescate de San Carlos</p>
-        <h1>{text.chart}</h1>
-        <p className="intro">{text.intro}</p>
-      </header>
-
-      <form id="chart-lookup" className="lookup" onSubmit={loadRecord}>
-        <label>
-          {text.lookupBy}
-          <select value={lookup} onChange={(e) => setLookup(e.target.value as Lookup)}>
-            <option value="patients">{text.patientNumber}</option>
-            <option value="charts">{text.chartNumber}</option>
-          </select>
-        </label>
-        <label>
-          #
-          <input
-            type="text"
-            inputMode="numeric"
-            value={idInput}
-            onChange={(e) => setIdInput(e.target.value)}
-          />
-        </label>
-        <button type="submit" disabled={isLoading}>
-          {isLoading ? text.loading : text.seeChart}
-        </button>
-      </form>
-
-      <section
-        id="chart-results"
-        className="display"
-        aria-busy={isLoading}
-        aria-live="polite"
-        aria-label={text.chart}
+      </Box>
+      <Box
+        component="main"
+        sx={{ width: 'min(100% - 2rem, 920px)', mx: 'auto', py: { xs: 3, sm: 'clamp(1.5rem, 8vw, 5rem)' } }}
       >
-        {isRestored && <p className="cache-notice" role="status">{text.restored}</p>}
-        {error && <p className="error">{error}</p>}
-        {patient && (
-          <dl className="patient-fields">
-            {Object.entries(patient).map(([field, value]) => (
-              <div className="patient-field" key={field}>
-                <dt>{field.replaceAll('_', ' ')}</dt>
-                <dd>{formatValue(field, value, language)}</dd>
-              </div>
+        <Stack
+          component="nav"
+          id="preferences"
+          aria-label="Language and theme settings"
+          direction="row"
+          sx={{ justifyContent: 'flex-end', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: { xs: 4, sm: 6 } }}
+        >
+          <Stack direction="row" sx={{ alignItems: 'center' }}>
+            <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>EN</Typography>
+            <Switch
+              checked={language === 'es'}
+              onChange={() => setLanguage(language === 'en' ? 'es' : 'en')}
+              slotProps={{
+                input: {
+                  'aria-label': `${text.english} / ${text.spanish}`,
+                  'aria-checked': language === 'es',
+                },
+              }}
+            />
+            <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>ES</Typography>
+          </Stack>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={theme}
+            onChange={(_, next: Theme | null) => next && setTheme(next)}
+            aria-label={text.themeLabel}
+          >
+            {(['system', 'light', 'dark'] as const).map((option) => (
+              <ToggleButton key={option} value={option} sx={{ minHeight: 36, px: 1.5 }}>
+                {option === 'system' ? text.themeSystem : option === 'light' ? text.themeLight : text.themeDark}
+              </ToggleButton>
             ))}
-          </dl>
-        )}
-        {patient && shownLookup === 'patients' && (
+          </ToggleButtonGroup>
+        </Stack>
+
+        <Box component="header" sx={{ mb: 4 }}>
+          <Typography variant="overline" component="p" color="primary" sx={{ fontWeight: 700, letterSpacing: '0.12em', m: 0, mb: 1 }}>
+            Rescate de San Carlos
+          </Typography>
+          <Typography variant="h2" component="h1" sx={{ fontWeight: 800, fontSize: 'clamp(2.5rem, 7vw, 4.5rem)', lineHeight: 1 }}>
+            {text.chart}
+          </Typography>
+        </Box>
+
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={view}
+          onChange={(_, next: View | null) => next && setView(next)}
+          aria-label={language === 'es' ? 'Vista' : 'View'}
+          sx={{ mb: 3 }}
+        >
+          <ToggleButton value="lookup">{language === 'es' ? 'Buscar' : 'Look up'}</ToggleButton>
+          <ToggleButton value="chart">{language === 'es' ? 'Nuevo expediente' : 'New chart'}</ToggleButton>
+        </ToggleButtonGroup>
+
+        <ChartDetailDialog chartId={openChartId} language={language} onClose={() => setOpenChartId(null)} />
+
+        {view === 'chart' && <ChartFormPage language={language} />}
+
+        {view === 'lookup' && (
           <>
-            <h2 className="charts-heading">{text.chartsHeading}</h2>
-            {charts.length === 0 && (
-              <p className="empty-state">{text.noCharts}</p>
-            )}
-            {charts.map((chart) => (
-              <dl className="patient-fields chart-card" key={String(chart.chart_id)}>
-                {Object.entries(chart).map(([field, value]) => (
-                  <div className="patient-field" key={field}>
-                    <dt>{field.replaceAll('_', ' ')}</dt>
-                    <dd>{formatValue(field, value, language)}</dd>
-                  </div>
-                ))}
-              </dl>
-            ))}
+            <Stack component="form" direction="row" onSubmit={loadRecord} sx={{ flexWrap: 'wrap', gap: 1.5, alignItems: 'flex-end' }}>
+              <TextField
+                select
+                label={text.lookupBy}
+                value={lookup}
+                onChange={(e) => setLookup(e.target.value as Lookup)}
+                slotProps={{ select: { native: true } }}
+                sx={{ minWidth: 200 }}
+              >
+                <option value="patients">{text.patientNumber}</option>
+                <option value="charts">{text.chartNumber}</option>
+              </TextField>
+              <TextField
+                label="#"
+                value={idInput}
+                onChange={(e) => setIdInput(e.target.value)}
+                slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+                sx={{ width: 120 }}
+              />
+              <Button type="submit" variant="contained" size="large" disabled={isLoading} sx={{ height: 56 }}>
+                {isLoading ? text.loading : text.seeChart}
+              </Button>
+            </Stack>
+
+            <Paper
+              id="chart-results"
+              component="section"
+              variant="outlined"
+              aria-busy={isLoading}
+              aria-live="polite"
+              aria-label={text.chart}
+              sx={{ minHeight: '10rem', mt: 4, p: { xs: 2, sm: 3 } }}
+            >
+              {isRestored && (
+                <Alert severity="info" variant="outlined" role="status" sx={{ mb: 2 }}>
+                  {text.restored}
+                </Alert>
+              )}
+              {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+              {patient && showRecord(patient)}
+              {patient && shownLookup === 'charts' && typeof patient.chart_id === 'number' && (
+                <Button variant="outlined" sx={{ mt: 2 }} onClick={() => setOpenChartId(Number(patient.chart_id))}>
+                  {text.seeDetails}
+                </Button>
+              )}
+              {patient && shownLookup === 'patients' && (
+                <>
+                  <Typography variant="h5" component="h2" sx={{ mt: 4, mb: 1.5 }}>{text.chartsHeading}</Typography>
+                  {charts.length === 0 && <Typography color="text.secondary">{text.noCharts}</Typography>}
+                  {charts.length > 0 && <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{text.openHint}</Typography>}
+                  <Stack spacing={2}>
+                    {charts.map((chart) => (
+                      <Paper variant="outlined" key={String(chart.chart_id)}>
+                        <CardActionArea
+                          onClick={() => setOpenChartId(Number(chart.chart_id))}
+                          aria-label={`${text.openChart} ${String(chart.chart_id)}`}
+                          sx={{ p: 2 }}
+                        >
+                          {showRecord(chart)}
+                        </CardActionArea>
+                      </Paper>
+                    ))}
+                  </Stack>
+                </>
+              )}
+              {!patient && !error && !isLoading && <Typography color="text.secondary">{text.empty}</Typography>}
+              {isCached && (
+                <Typography variant="body2" color="text.secondary" role="status" sx={{ mt: 3 }}>
+                  {text.saved}
+                </Typography>
+              )}
+            </Paper>
           </>
         )}
-        {!patient && !error && !isLoading && (
-          <p className="empty-state">{text.empty}</p>
-        )}
-        {isCached && <p className="cache-status" role="status">{text.saved}</p>}
-      </section>
-      </main>
+      </Box>
     </div>
+    </ThemeBridge>
   )
 }
 

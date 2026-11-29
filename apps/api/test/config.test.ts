@@ -1,6 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Start date: 2026-11-07
-// Last updated: 2026-11-07
+// Last updated: 2026-28-07
 // P4: Prototype 
 // Purpose: tests the config module that reads environment variables 
 
@@ -53,6 +53,20 @@ describe("config", () => {
 
     expect(config.port).toBe(3000);
     expect(config.corsOrigin).toBe("http://localhost:5173");
+  });
+
+  it("keeps demo mode off unless DEMO_MODE is exactly \"true\"", async () => {
+    for (const value of [undefined, "", "false", "TRUE", "1", "yes", "true "]) {
+      vi.stubEnv("DEMO_MODE", value);
+      vi.resetModules();
+      expect((await loadConfig()).demoMode, String(value)).toBe(false);
+    }
+  });
+
+  it("turns demo mode on when DEMO_MODE is \"true\"", async () => {
+    vi.stubEnv("DEMO_MODE", "true");
+
+    expect((await loadConfig()).demoMode).toBe(true);
   });
 
   it("uses API_PORT and CORS_ORIGIN when they are set", async () => {
