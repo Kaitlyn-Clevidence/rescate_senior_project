@@ -1,7 +1,7 @@
 // strict == flags values that are missing or have the wrong type
 // modern node modules == typescript uses same import style as ES so imports of own files end in .js
 // no emit == don't output any files, just check types
-// checks only the included folders == src and test
+// checks only the included folders == src, test and scripts
 {
   "compilerOptions": {
     "target": "es2023",
@@ -13,5 +13,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "scripts"]
 }

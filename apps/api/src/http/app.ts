@@ -1,6 +1,6 @@
 // Author(s): Sophia Koshy & Kaitlyn Clevidence
 // Start date: 2026-11-05
-// Last updated: 2026-11-07
+// Last updated: 2026-11-28
 // P4: Prototype 
 // Purpose: builds the Fastify app and receives the repositories through kysely
 
@@ -10,6 +10,7 @@ import cors from "@fastify/cors";
 import type { ChartRepository } from "../repositories/ChartRepository.js";
 import type { PatientRepository } from "../repositories/PatientRepository.js";
 import { config } from "../config/index.js";
+import { registerChartFormRoutes, type ChartFormRouteDeps } from "./routes/chartForm.js";
 
 
 export interface Repositories {
@@ -17,7 +18,9 @@ export interface Repositories {
   patients: PatientRepository;
 }
 
-export function buildApp(repositories: Repositories) {
+// formRoutes is optional so the read-only routes can still be built (and tested)
+// without the chart form's services.
+export function buildApp(repositories: Repositories, formRoutes?: ChartFormRouteDeps) {
   const app = Fastify({
     logger: process.env.NODE_ENV !== "test",
   });
@@ -112,6 +115,8 @@ export function buildApp(repositories: Repositories) {
       return repositories.charts.listChartsByPatientId(request.params.id);
     }
   );
+
+  if (formRoutes) registerChartFormRoutes(app, formRoutes);
 
   return app;
 }

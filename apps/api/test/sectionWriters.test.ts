@@ -1,9 +1,8 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-17-2026
+// Updated: 11-28-2026
 // P5: MVP
-// Purpose: tests the chart section writers with a fake database. They check
-// the values each writer would send, not the real tables (that is covered by
-// the integration tests).
+// Purpose: tests the chart section writers with a fake database
 
 import {
   DummyDriver,
@@ -52,7 +51,7 @@ describe("many-row writers skip an empty list", () => {
 
     await writeVitals(db, 1, []);
     await writeMedicationsGiven(db, 1, []);
-    await writeConsentForms(db, 1, []);
+    await writeConsentForms(db, 1, [], 5);
     await writeProceduresPerformed(db, 1, []);
     await writeFluidIntakeOutput(db, 1, []);
     await writePhysicalExam(db, 1, []);
@@ -70,8 +69,6 @@ describe("writeObstetrics", () => {
       bag_of_water_ruptured: true,
     });
 
-    // parameters follow the column order: chart_id, gravida, para, abortion,
-    // due_date, gestation, vaginal_bleeding, ...
     const p = queries[0].parameters;
     expect(p[6]).toBe(0); // vaginal_bleeding: answered no
     expect(p[10]).toBe(1); // bag_of_water_ruptured: answered yes
@@ -87,8 +84,6 @@ describe("writeTransport", () => {
     await writeTransport(db, 7, { destination: "Carson Tahoe" });
 
     expect(queries).toHaveLength(1);
-    // chart_id, destination, in_transport_at, arrive_destination_at,
-    // transfer_of_care_at, transferred_to_doctor
     expect(queries[0].parameters).toEqual([7, "Carson Tahoe", null, null, null, null]);
   });
 });
@@ -137,7 +132,7 @@ describe("writeVehicleAccident", () => {
     const p = queries[0].parameters;
     expect(p).toContain("side,roll_over");
     expect(p).toContain("helmet");
-    expect(p[p.length - 1]).toBeNull(); // ejection never answered
+    expect(p[p.length - 1]).toBeNull();
   });
 });
 
@@ -154,23 +149,15 @@ describe("witness on a consent form", () => {
   it("saves the witness name and time", async () => {
     const { db, queries } = makeDb();
 
-    await writeConsentForms(db, 1, [
-      { ...form, witness_name: "Test Witness", witness_signed_at: signedAt },
-    ]);
+    await writeConsentForms(
+      db,
+      1,
+      [{ ...form, witness_name: "Test Witness", witness_signed_at: signedAt }],
+      5
+    );
 
     expect(queries[0].parameters).toContain("Test Witness");
     expect(queries[0].parameters.filter((v) => v === signedAt)).toHaveLength(2);
-  });
-
-  it("rejects a witness signature file, since attachments are not written yet", async () => {
-    const { db, queries } = makeDb();
-
-    await expect(
-      writeConsentForms(db, 1, [
-        { ...form, witness_name: "Test Witness", witness_signature_key: "drafts/x.png" },
-      ])
-    ).rejects.toThrow("witness signature");
-    expect(queries).toEqual([]);
   });
 });
 
@@ -178,7 +165,6 @@ describe("insertPatient", () => {
   it("saves the estimated age and keeps everything else NULL for an anonymous patient", async () => {
     const { db, queries } = makeDb();
 
-    // the fake driver returns no insert id, so the call fails after the query
     await expect(insertPatient(db, { estimated_age: 40 })).rejects.toThrow(
       "did not return a new id"
     );
@@ -244,24 +230,6 @@ describe("fields the database requires but the domain leaves optional", () => {
     await expect(
       writeChartPatientInfo(db, 1, { medication_allergies: "penicillin" })
     ).rejects.toThrow("history_of_present_illness");
-    expect(queries).toEqual([]);
-  });
-
-  it("rejects a consent form that has a signature, since attachments are not written yet", async () => {
-    const { db, queries } = makeDb();
-
-    await expect(
-      writeConsentForms(db, 1, [
-        {
-          form_type: "consent",
-          language: "es",
-          signer_name: "Test Person",
-          signed_at: new Date(),
-          text_version: 1,
-          signature_key: "drafts/abc/signature.png",
-        },
-      ])
-    ).rejects.toThrow("signature");
     expect(queries).toEqual([]);
   });
 });

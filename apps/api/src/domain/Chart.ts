@@ -2,14 +2,11 @@
 // Started: 11-12-2026
 // Updated: 11-24-2026
 // P5: MVP
-// Purpose: the chart aggregate. One object that holds a whole chart as it
-// moves through the backend. Field names are snake_case and match the
-// database column names, so repositories need no renaming.
+// Purpose: the chart aggregate. One object that holds a whole chart
 
 export const CALL_TYPES = ["clinic", "ambulance"] as const;
 export type CallType = (typeof CALL_TYPES)[number];
 
-// Codes only. The English and Spanish labels live in the UI text
 export const NATURES_OF_CALL = [
   "bp_check",
   "injection",
@@ -21,21 +18,17 @@ export const NATURES_OF_CALL = [
   "suture_removal",
   "significant_injury_or_illness",
   "medical_other",
-  "assault",
   "abd_pain",
   "stroke",
   "cardiac_arrest_death",
   "seizure",
   "diabetic_problem",
-  "stab_gun_shot",
-  "animal_bite_sting",
-  "burn",
-  "fall",
-  "industrial_accident",
-  "drowning",
-  "vehicle_accident",
   "mental_health",
   "drugs_alcohol",
+  "wound_check",
+  "nausea_vomiting",
+  "heat_injury",
+  "cold_injury",
 ] as const;
 export type NatureOfCall = (typeof NATURES_OF_CALL)[number];
 
@@ -54,7 +47,7 @@ export interface AmbulanceCall {
     | "home" | "street_highway" | "public_place" | "workplace" | "school"
     | "healthcare_facility" | "recreation" | "other";
   incident_address?: string;
-  mass_casualty_incident?: boolean; // the DB defaults to false
+  mass_casualty_incident?: boolean; 
   patient_count?: number;
   agencies?: string;
   disposition?: string;
@@ -68,7 +61,7 @@ export interface AmbulanceCall {
   depart_scene_at?: Date;
 }
 
-// ---- Sections (present only when the nature of call needs them) ----
+// ---- Sections ----
 export interface Vital {
   recorded_at: Date;
   heart_rate?: number;
@@ -80,15 +73,15 @@ export interface Vital {
   gcs_eyes?: number;
   gcs_motor?: number;
   gcs_verbal?: number;
-  temperature?: number; // DECIMAL(4,1) in the DB, number here
+  temperature?: number; 
   pain?: number;
-  responsiveness?: "alert" | "verbal" | "pain" | "unresponsive"; // AVPU
-  rass?: number; // -5 to +4
-  mean_arterial_pressure?: number; // measured MAP
+  responsiveness?: "alert" | "verbal" | "pain" | "unresponsive"; 
+  rass?: number; 
+  mean_arterial_pressure?: number; 
   bp_method?: string;
   heart_rate_method?: string;
   ecg?: string;
-  blood_glucose?: number; // mg/dL
+  blood_glucose?: number; 
 }
 
 export interface Obstetrics {
@@ -119,9 +112,6 @@ export interface ChartPatientInfo {
     | "Gray" | "Pink" | "Red" | "Yellow" | "Purple"
     | "White" | "Blue" | "Orange" | "Green";
   history_given_by?: ("patient" | "family" | "other")[];
-  // NOT NULL in the DB today, but the injection and B/P short forms never
-  // collect it. Optional here until the schema is settled with your teammate.
-  // Separate from the chart narrative (which is on the chart itself).
   history_of_present_illness?: string;
   medication_allergies?: string;
   immunizations?: string;
@@ -132,9 +122,6 @@ export interface ChartPatientInfo {
   invasive_airway_indications?: string;
 }
 
-// Required once the transport checkbox is ticked: destination, in-transport
-// time, hospital arrival time, transfer-of-care time and the doctor
-// transferred to (checked in the service).
 export interface Transport {
   destination?: string;
   in_transport_at?: Date;
@@ -148,13 +135,13 @@ export interface MedicationGiven {
   dose?: number;
   unit?: string;
   route?: string;
-  is_infusion?: boolean; // the DB defaults to false
+  is_infusion?: boolean; 
   infusion_rate?: number;
   infusion_rate_unit?: string;
   infusion_stopped_at?: Date;
-  given_at: Date; // every medication needs an administration time
+  given_at: Date;
   given_by?: number;
-  ordered_by?: string; // the authorization
+  ordered_by?: string;
   results?: string;
   complications?: string;
 }
@@ -171,31 +158,29 @@ export interface WoundCare {
   sutures_removed?: number;
 }
 
+// Where the patient's signature image is in file storage. Drafts live on the
+// device, so the image is uploaded with the submit; the service puts it in
+// storage and passes the key here. The repository creates the attachment
+// row inside the chart's transaction, then links this form to it.
+// The witness is a typed name plus a drawn signature (always required for
+// AMA). The signature image is handled the same way as the patient's.
 export interface ConsentForm {
   form_type: "consent" | "ama";
   language: "en" | "es";
   signer_name: string;
   signed_at: Date;
   text_version: number;
-  // Storage key of the signature file uploaded during the draft. The
-  // repository creates the attachment row at submit, then links it here.
   signature_key?: string;
-  // The witness is a typed name plus a drawn signature (always required for
-  // AMA). The signature file is stored the same way as the patient's.
   witness_name?: string;
   witness_signed_at?: Date;
   witness_signature_key?: string;
 }
 
-// A person on the call. Always a system user. Ambulance charts list the whole
-// crew; a clinic chart needs at least one user with the provider role (that
-// role check happens in the service).
 export interface CrewMember {
   user_id: number;
   role_on_call?: string;
 }
 
-// Ambulance charts only, triggered by the vehicle accident checkbox.
 export interface VehicleAccident {
   type?:
     | "auto_into_object" | "auto_into_auto" | "motorcycle"
@@ -223,20 +208,20 @@ export interface FluidEntry {
   amount: number;
 }
 
-// One ticked box on the physical exam. A chart has many of these.
+// One ticked box on the physical exam. A chart can have many
 export interface PhysicalExamFinding {
   region:
     | "skin" | "mental" | "neurological" | "head" | "neck" | "chest"
     | "abdomen" | "pelvis" | "back" | "upper_arm" | "lower_arm"
     | "hand_wrist" | "upper_leg" | "lower_leg" | "ankle_foot";
-  side?: "none" | "left" | "right"; // the DB defaults to "none"
+  side?: "none" | "left" | "right"; 
   finding: string;
 }
 
 export interface Assessment {
   pulse_strength?: "normal" | "weak" | "absent" | "bounding";
   pulse_rate?: "regular" | "irregular";
-  burn_calculation?: number; // DECIMAL(5,2); the DB defaults to 0
+  burn_calculation?: number;
   stroke_time?: Date;
   stroke_facial_droop?: boolean;
   stroke_arm_drift?: boolean;
@@ -258,22 +243,20 @@ export interface ChartSections {
   physical_exam?: PhysicalExamFinding[];
   assessments?: Assessment;
   crew?: CrewMember[];
-  vehicle_accident?: VehicleAccident; // ambulance charts only
+  vehicle_accident?: VehicleAccident; 
 }
 
 // ---- Patient ----
-// Nothing here is required by the sponsor, but every chart needs a birth date
-// or an estimated age (checked in the service). Unconscious patients and
-// children may have no name, contact details or gender.
+// every chart needs a birth date or an estimated age (checked in the service). 
 export interface NewPatient {
   first_name?: string;
   last_name?: string;
-  estimated_age?: number; // stored on the patient
+  estimated_age?: number; 
   phone?: string;
   email?: string;
   home_address?: string;
   birth_date?: Date;
-  gender?: string; // CHAR(1)
+  gender?: string; 
 }
 
 // Either an existing patient or data for a new one, so insertSubmitted can
@@ -283,16 +266,11 @@ export type PatientRef =
   | { new_patient: NewPatient };
 
 // ---- The aggregate ----
-
 interface NewChartBase {
   nature_of_call: NatureOfCall;
   encounter_date: Date;
   patient: PatientRef;
-  // Only providers and admins can save a chart. Trainee (practice) charts are
-  // discarded by the service and never reach the repository.
   created_by: number;
-  // The account of the whole encounter from scene to handoff. Required on
-  // every chart, and separate from history of present illness.
   narrative: string;
   incident_number?: string;
   trauma_cause_id?: number;
@@ -309,9 +287,55 @@ export interface NewAmbulanceChart extends NewChartBase {
   ambulance: AmbulanceCall;
 }
 
-// What insertSubmitted accepts. The call_type field picks the block, so an
-// ambulance chart with a clinic block is a compile error.
 export type NewChart = NewClinicChart | NewAmbulanceChart;
+
+// ---- A saved chart, as read back ----
+// Same shapes as above, with what the database adds: names joined in for
+// display, and the signatures as attachment ids (never the storage key).
+// A field nobody filled in is simply absent, never null.
+
+export interface StoredCrewMember extends CrewMember {
+  name?: string; // the user's name, for display
+}
+
+export interface StoredConsentForm
+  extends Omit<ConsentForm, "signature_key" | "witness_signature_key"> {
+  signature_attachment_uuid?: string;
+  witness_signature_attachment_uuid?: string;
+}
+
+export type StoredSections = Omit<ChartSections, "crew" | "consent_forms"> & {
+  crew?: StoredCrewMember[];
+  consent_forms?: StoredConsentForm[];
+};
+
+export interface StoredPatient {
+  patient_id: number;
+  first_name?: string;
+  last_name?: string;
+  birth_date?: Date;
+  estimated_age?: number;
+  gender?: string;
+}
+
+export interface ChartDetail {
+  chart_id: number;
+  chart_uuid?: string;
+  call_type: CallType;
+  nature_of_call: string; 
+  encounter_date: Date;
+  narrative?: string;
+  incident_number?: string;
+  trauma_cause?: { trauma_cause_id: number; code: string; name_en: string; name_es: string };
+  created_by?: number;
+  created_by_name?: string;
+  created_at: Date;
+  submitted_at?: Date;
+  patient: StoredPatient;
+  clinic?: ClinicVisit;
+  ambulance?: AmbulanceCall;
+  sections: StoredSections;
+}
 
 // Fields the database generates. Added when a chart is read back.
 export interface StoredFields {

@@ -33,7 +33,11 @@ import type {
   Vital,
   WoundCare,
 } from "../../domain/Chart.js";
+import { insertAttachment } from "../attachmentWriter.js";
 import { boolToDb } from "../helpers.js";
+
+// The signature pad produces a PNG image.
+const SIGNATURE_FILE_TYPE = "image/png";
 
 // ---- Call-type blocks: exactly one row per chart ----
 
@@ -151,44 +155,59 @@ export async function writeMedicationsGiven(
     .execute();
 }
 
-// The witness name and time are saved. Signature attachments (the patient's
-// and the witness's) are not built yet, so a form that carries a signature file
-// is refused instead of being saved without it.
+// Saves each consent form. If a form carries a signature file (the patient's,
+// the witness's, or both), an attachment row is created for it first, because
+// chart_forms points at attachments, and the form is then linked to it. Only
+// the file's storage key and metadata are saved here; the file itself is put in
+// file storage by the service before this runs. The attachments are made with
+// the same database handle, so inside the chart save's transaction a failure
+// removes them along with everything else.
 export async function writeConsentForms(
   db: Kysely<Database>,
   chartId: number,
-  forms: ConsentForm[]
+  forms: ConsentForm[],
+  uploadedBy: number // the user submitting the chart
 ): Promise<void> {
   if (forms.length === 0) return;
-  await db
-    .insertInto("chart_forms")
-    .values(
-      forms.map((f) => {
-        if (f.signature_key !== undefined) {
-          throw new Error(
-            "writeConsentForms: saving signature attachments is not supported yet"
-          );
-        }
-        if (f.witness_signature_key !== undefined) {
-          throw new Error(
-            "writeConsentForms: saving the witness signature attachment is not supported yet"
-          );
-        }
-        return {
-          chart_id: chartId,
-          form_type: f.form_type,
-          language: f.language,
-          signer_name: f.signer_name,
-          signed_at: f.signed_at,
-          signature_attachment_id: null,
-          text_version: f.text_version,
-          witness_name: f.witness_name ?? null,
-          witness_signed_at: f.witness_signed_at ?? null,
-          witness_signature_attachment_id: null,
-        };
-      })
-    )
-    .execute();
+
+  const rows = [];
+  for (const f of forms) {
+    const signature =
+      f.signature_key === undefined
+        ? null
+        : await insertAttachment(db, {
+            chart_id: chartId,
+            storage_key: f.signature_key,
+            file_type: SIGNATURE_FILE_TYPE,
+            uploaded_by: uploadedBy,
+            time_captured: f.signed_at,
+          });
+    const witnessSignature =
+      f.witness_signature_key === undefined
+        ? null
+        : await insertAttachment(db, {
+            chart_id: chartId,
+            storage_key: f.witness_signature_key,
+            file_type: SIGNATURE_FILE_TYPE,
+            uploaded_by: uploadedBy,
+            time_captured: f.witness_signed_at ?? f.signed_at,
+          });
+
+    rows.push({
+      chart_id: chartId,
+      form_type: f.form_type,
+      language: f.language,
+      signer_name: f.signer_name,
+      signed_at: f.signed_at,
+      signature_attachment_id: signature?.attachment_id ?? null,
+      text_version: f.text_version,
+      witness_name: f.witness_name ?? null,
+      witness_signed_at: f.witness_signed_at ?? null,
+      witness_signature_attachment_id: witnessSignature?.attachment_id ?? null,
+    });
+  }
+
+  await db.insertInto("chart_forms").values(rows).execute();
 }
 
 // Every crew member is a system user. chart_crew points at charts (since

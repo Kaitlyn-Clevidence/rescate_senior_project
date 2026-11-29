@@ -14,37 +14,48 @@ export type SectionKey = "clinic" | "ambulance" | keyof ChartSections;
 export type Requirement =
   | "always"
   | "never"
-  | "if_transport" // required only when the transport checkbox is on
-  | "if_vehicle_accident" // required only when the vehicle accident box is on
-  | readonly NatureOfCall[]; // required only for these natures
+  | "if_transport"
+  | "if_vehicle_accident"
+  | readonly NatureOfCall[]; 
 
 export interface SectionRule {
-  table: string; // must match the migration
+  table: string; 
   cardinality: "one" | "many";
-  call_types: readonly CallType[]; // call types this section can appear on
-  short_form: Requirement; // rule when the short form is in use
-  full_chart: Requirement; // rule when the full chart is in use
+  call_types: readonly CallType[]; 
+  short_form: Requirement; 
+  full_chart: Requirement; 
 }
 
 // Natures that have a short clinic form. The user can still tick
 // "full chart" to get everything.
-// Stroke, cardiac arrest/death, drowning, stab/gun shot, seizure and vehicle
-// accident stay full-chart only (high acuity).
 export const SHORT_FORM_NATURES: readonly NatureOfCall[] = [
   "bp_check",
   "injection",
   "minor_wound",
   "suture_removal",
   "abd_pain",
-  "animal_bite_sting",
-  "burn",
-  "fall",
-  "assault",
-  "industrial_accident",
   "mental_health",
   "drugs_alcohol",
   "diabetic_problem",
+  "wound_check",
+  "nausea_vomiting",
 ];
+
+// Natures only the clinic sees.
+export const CLINIC_ONLY_NATURES: readonly NatureOfCall[] = [
+  "bp_check",
+  "injection",
+  "minor_wound",
+  "suture_removal",
+];
+
+export function naturesCallTypes(nature: NatureOfCall): CallType[] {
+  return CLINIC_ONLY_NATURES.includes(nature) ? ["clinic"] : ["clinic", "ambulance"];
+}
+
+export function natureAllowedOn(callType: CallType, nature: NatureOfCall): boolean {
+  return naturesCallTypes(nature).includes(callType);
+}
 
 export interface FormOptions {
   transport: boolean; 
@@ -68,8 +79,6 @@ export const SECTION_REGISTRY = {
     short_form: "always",
     full_chart: "always",
   },
-  // Ambulance charts list the whole crew. A clinic chart needs at least one
-  // provider. How many, and their role, is a service check, not a registry one.
   crew: {
     table: "chart_crew",
     cardinality: "many",
@@ -84,15 +93,13 @@ export const SECTION_REGISTRY = {
     short_form: "never",
     full_chart: "if_vehicle_accident",
   },
-  // Short form (injection): only the allergy fields are required. That is a
-  // field-level rule, to be added later; for now the section is required.
   chart_patient_info: {
     table: "chart_patient_info",
     cardinality: "one",
     call_types: ["clinic", "ambulance"],
     short_form: [
-      "injection", "abd_pain", "animal_bite_sting", "burn",
-      "mental_health", "drugs_alcohol", "diabetic_problem",
+      "injection", "abd_pain", "mental_health", "drugs_alcohol",
+      "diabetic_problem", "nausea_vomiting",
     ],
     full_chart: "always",
   },
@@ -101,13 +108,11 @@ export const SECTION_REGISTRY = {
     cardinality: "many",
     call_types: ["clinic", "ambulance"],
     short_form: [
-      "bp_check", "abd_pain", "animal_bite_sting", "burn", "fall", "assault",
-      "industrial_accident", "mental_health", "drugs_alcohol", "diabetic_problem",
+      "bp_check", "abd_pain", "mental_health", "drugs_alcohol",
+      "diabetic_problem", "nausea_vomiting",
     ],
     full_chart: "always",
   },
-  // A short form is always a subset of the full chart, so every nature
-  // required on a short form is also required on the full chart.
   medications_given: {
     table: "medications_given",
     cardinality: "many",
@@ -119,14 +124,8 @@ export const SECTION_REGISTRY = {
     table: "wound_care",
     cardinality: "one",
     call_types: ["clinic", "ambulance"],
-    short_form: [
-      "minor_wound", "suture_removal", "animal_bite_sting", "burn",
-      "assault", "industrial_accident",
-    ],
-    full_chart: [
-      "minor_wound", "suture_removal", "animal_bite_sting", "burn",
-      "assault", "industrial_accident",
-    ],
+    short_form: ["minor_wound", "suture_removal", "wound_check"],
+    full_chart: ["minor_wound", "suture_removal", "wound_check"],
   },
   obstetrics: {
     table: "obstetrics",
@@ -165,32 +164,25 @@ export const SECTION_REGISTRY = {
     short_form: "never",
     full_chart: "never",
   },
-  // Required on these natures' short forms (abdomen only for abd pain is a
-  // field-level rule, to be added later), so also on their full chart.
   physical_exam: {
     table: "physical_exam",
     cardinality: "many",
     call_types: ["clinic", "ambulance"],
-    short_form: ["abd_pain", "fall", "assault", "industrial_accident"],
-    full_chart: ["abd_pain", "fall", "assault", "industrial_accident"],
+    short_form: ["abd_pain"],
+    full_chart: ["abd_pain"],
   },
-  // The burn calculation.
   assessments: {
     table: "assessments",
     cardinality: "one",
     call_types: ["clinic", "ambulance"],
-    short_form: ["burn"],
-    full_chart: ["burn"],
+    short_form: "never",
+    full_chart: "never",
   },
 } as const satisfies Record<SectionKey, SectionRule>;
 
-// Widened view of the registry. The literal type from "as const" makes
-// call_types.includes() reject a plain CallType, so helpers read through this.
 const RULES: Record<SectionKey, SectionRule> = SECTION_REGISTRY;
 const KEYS = Object.keys(RULES) as SectionKey[];
 
-// Ambulance charts and any nature without a short form always use the
-// full chart. Otherwise it is the user's checkbox.
 export function usesFullChart(
   callType: CallType,
   nature: NatureOfCall,
@@ -213,19 +205,15 @@ function isRequired(
   return rule.includes(nature);
 }
 
-// Sections that may appear on this call type.
 export function allowedSections(callType: CallType): SectionKey[] {
   return KEYS.filter((k) => RULES[k].call_types.includes(callType));
 }
 
-// Sections that must be filled in before this chart can be submitted.
 export function requiredSections(
   callType: CallType,
   nature: NatureOfCall,
   options: FormOptions
 ): SectionKey[] {
-  // AMA: the patient is leaving against advice, no care is given, and
-  // nothing is required except the AMA form itself.
   if (options.ama) return ["consent_forms"];
 
   const tier = usesFullChart(callType, nature, options.full_chart)

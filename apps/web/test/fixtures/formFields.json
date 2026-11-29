@@ -1,0 +1,886 @@
+{
+  "clinic": {
+    "intake_time": {
+      "type": "datetime",
+      "required": false
+    },
+    "discharge_time": {
+      "type": "datetime",
+      "required": false
+    },
+    "reason_for_visit": {
+      "type": "string",
+      "required": false,
+      "max_length": 20000
+    },
+    "discharge_instructions": {
+      "type": "string",
+      "required": false,
+      "max_length": 20000
+    }
+  },
+  "ambulance": {
+    "call_category": {
+      "type": "choice",
+      "required": true,
+      "values": [
+        "scene",
+        "transfer"
+      ]
+    },
+    "incident_location": {
+      "type": "string",
+      "required": false,
+      "max_length": 255
+    },
+    "incident_location_type": {
+      "type": "choice",
+      "required": false,
+      "values": [
+        "home",
+        "street_highway",
+        "public_place",
+        "workplace",
+        "school",
+        "healthcare_facility",
+        "recreation",
+        "other"
+      ]
+    },
+    "incident_address": {
+      "type": "string",
+      "required": false,
+      "max_length": 255
+    },
+    "mass_casualty_incident": {
+      "type": "boolean",
+      "required": false
+    },
+    "patient_count": {
+      "type": "uint",
+      "required": false,
+      "min": 0,
+      "max": 4294967295
+    },
+    "agencies": {
+      "type": "string",
+      "required": false,
+      "max_length": 255
+    },
+    "disposition": {
+      "type": "string",
+      "required": false,
+      "max_length": 100
+    },
+    "unit_number": {
+      "type": "string",
+      "required": false,
+      "max_length": 50
+    },
+    "triage_color": {
+      "type": "string",
+      "required": false,
+      "max_length": 50
+    },
+    "care_level": {
+      "type": "string",
+      "required": false,
+      "max_length": 50
+    },
+    "dispatch_at": {
+      "type": "datetime",
+      "required": false
+    },
+    "enroute_at": {
+      "type": "datetime",
+      "required": false
+    },
+    "arrive_scene_at": {
+      "type": "datetime",
+      "required": false
+    },
+    "patient_contact_at": {
+      "type": "datetime",
+      "required": false
+    },
+    "depart_scene_at": {
+      "type": "datetime",
+      "required": false
+    }
+  },
+  "new_patient": {
+    "first_name": {
+      "type": "string",
+      "required": false,
+      "max_length": 100
+    },
+    "last_name": {
+      "type": "string",
+      "required": false,
+      "max_length": 100
+    },
+    "estimated_age": {
+      "type": "int",
+      "required": false,
+      "min": 0,
+      "max": 130
+    },
+    "phone": {
+      "type": "string",
+      "required": false,
+      "max_length": 50
+    },
+    "email": {
+      "type": "string",
+      "required": false,
+      "max_length": 255
+    },
+    "home_address": {
+      "type": "string",
+      "required": false,
+      "max_length": 255
+    },
+    "birth_date": {
+      "type": "date",
+      "required": false
+    },
+    "gender": {
+      "type": "string",
+      "required": false,
+      "max_length": 1
+    }
+  },
+  "options": {
+    "transport": {
+      "type": "boolean",
+      "required": false
+    },
+    "full_chart": {
+      "type": "boolean",
+      "required": false
+    },
+    "vehicle_accident": {
+      "type": "boolean",
+      "required": false
+    }
+  },
+  "sections": {
+    "crew": {
+      "many": true,
+      "fields": {
+        "user_id": {
+          "type": "uint",
+          "required": true,
+          "min": 0,
+          "max": 4294967295
+        },
+        "role_on_call": {
+          "type": "string",
+          "required": false,
+          "max_length": 50
+        }
+      }
+    },
+    "vehicle_accident": {
+      "many": false,
+      "fields": {
+        "type": {
+          "type": "choice",
+          "required": false,
+          "values": [
+            "auto_into_object",
+            "auto_into_auto",
+            "motorcycle",
+            "atv",
+            "boat",
+            "aviation"
+          ]
+        },
+        "impact": {
+          "type": "choices",
+          "required": false,
+          "values": [
+            "head_on",
+            "side",
+            "rear",
+            "roll_over"
+          ]
+        },
+        "estimated_speed": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "safety_equipment": {
+          "type": "choices",
+          "required": false,
+          "values": [
+            "none",
+            "seatbelt",
+            "helmet",
+            "airbags_deployed",
+            "protective_clothing",
+            "life_preserver"
+          ]
+        },
+        "ejection": {
+          "type": "boolean",
+          "required": false
+        }
+      }
+    },
+    "chart_patient_info": {
+      "many": false,
+      "fields": {
+        "weight": {
+          "type": "number",
+          "required": false,
+          "min": 0,
+          "max": 9999.9
+        },
+        "classification": {
+          "type": "choice",
+          "required": false,
+          "values": [
+            "adult",
+            "senior_adult",
+            "pediatric",
+            "neonatal"
+          ]
+        },
+        "braslow_color": {
+          "type": "choice",
+          "required": false,
+          "values": [
+            "Gray",
+            "Pink",
+            "Red",
+            "Yellow",
+            "Purple",
+            "White",
+            "Blue",
+            "Orange",
+            "Green"
+          ]
+        },
+        "history_given_by": {
+          "type": "choices",
+          "required": false,
+          "values": [
+            "patient",
+            "family",
+            "other"
+          ]
+        },
+        "history_of_present_illness": {
+          "type": "string",
+          "required": false,
+          "max_length": 20000
+        },
+        "medication_allergies": {
+          "type": "string",
+          "required": false,
+          "max_length": 20000
+        },
+        "immunizations": {
+          "type": "string",
+          "required": false,
+          "max_length": 20000
+        },
+        "past_medical_history": {
+          "type": "string",
+          "required": false,
+          "max_length": 20000
+        },
+        "regular_medicines": {
+          "type": "string",
+          "required": false,
+          "max_length": 20000
+        },
+        "alcohol_use": {
+          "type": "string",
+          "required": false,
+          "max_length": 20000
+        },
+        "drug_use": {
+          "type": "string",
+          "required": false,
+          "max_length": 20000
+        },
+        "invasive_airway_indications": {
+          "type": "string",
+          "required": false,
+          "max_length": 20000
+        }
+      }
+    },
+    "vitals": {
+      "many": true,
+      "fields": {
+        "recorded_at": {
+          "type": "datetime",
+          "required": true
+        },
+        "heart_rate": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "respiratory_rate": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "systolic_bp": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "diastolic_bp": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "spo2": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "etco2": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "gcs_eyes": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "gcs_motor": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "gcs_verbal": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "temperature": {
+          "type": "number",
+          "required": false,
+          "min": 0,
+          "max": 999.9
+        },
+        "pain": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "responsiveness": {
+          "type": "choice",
+          "required": false,
+          "values": [
+            "alert",
+            "verbal",
+            "pain",
+            "unresponsive"
+          ]
+        },
+        "rass": {
+          "type": "int",
+          "required": false,
+          "min": -5,
+          "max": 4
+        },
+        "mean_arterial_pressure": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "bp_method": {
+          "type": "string",
+          "required": false,
+          "max_length": 50
+        },
+        "heart_rate_method": {
+          "type": "string",
+          "required": false,
+          "max_length": 50
+        },
+        "ecg": {
+          "type": "string",
+          "required": false,
+          "max_length": 100
+        },
+        "blood_glucose": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        }
+      }
+    },
+    "medications_given": {
+      "many": true,
+      "fields": {
+        "medication_name": {
+          "type": "string",
+          "required": true,
+          "max_length": 100
+        },
+        "dose": {
+          "type": "number",
+          "required": false,
+          "min": 0,
+          "max": 999999.99
+        },
+        "unit": {
+          "type": "string",
+          "required": false,
+          "max_length": 25
+        },
+        "route": {
+          "type": "string",
+          "required": false,
+          "max_length": 50
+        },
+        "is_infusion": {
+          "type": "boolean",
+          "required": false
+        },
+        "infusion_rate": {
+          "type": "number",
+          "required": false,
+          "min": 0,
+          "max": 999999.99
+        },
+        "infusion_rate_unit": {
+          "type": "string",
+          "required": false,
+          "max_length": 25
+        },
+        "infusion_stopped_at": {
+          "type": "datetime",
+          "required": false
+        },
+        "given_at": {
+          "type": "datetime",
+          "required": true
+        },
+        "given_by": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "ordered_by": {
+          "type": "string",
+          "required": false,
+          "max_length": 50
+        },
+        "results": {
+          "type": "string",
+          "required": false,
+          "max_length": 20000
+        },
+        "complications": {
+          "type": "string",
+          "required": false,
+          "max_length": 20000
+        }
+      }
+    },
+    "wound_care": {
+      "many": false,
+      "fields": {
+        "injury_occurred_at": {
+          "type": "datetime",
+          "required": false
+        },
+        "wound_location": {
+          "type": "string",
+          "required": false,
+          "max_length": 50
+        },
+        "wound_type": {
+          "type": "string",
+          "required": false,
+          "max_length": 50
+        },
+        "wound_size": {
+          "type": "string",
+          "required": false,
+          "max_length": 50
+        },
+        "wound_treatment": {
+          "type": "string",
+          "required": false,
+          "max_length": 255
+        },
+        "wound_appearance": {
+          "type": "string",
+          "required": false,
+          "max_length": 50
+        },
+        "suture_location": {
+          "type": "string",
+          "required": false,
+          "max_length": 50
+        },
+        "suture_date_placed": {
+          "type": "datetime",
+          "required": false
+        },
+        "sutures_removed": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        }
+      }
+    },
+    "obstetrics": {
+      "many": false,
+      "fields": {
+        "gravida": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "para": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "abortion": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "due_date": {
+          "type": "date",
+          "required": false
+        },
+        "gestation": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "vaginal_bleeding": {
+          "type": "boolean",
+          "required": false
+        },
+        "contraction_onset": {
+          "type": "datetime",
+          "required": false
+        },
+        "frequency": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "duration": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "bag_of_water_ruptured": {
+          "type": "boolean",
+          "required": false
+        },
+        "feels_baby_moving": {
+          "type": "boolean",
+          "required": false
+        },
+        "delivery_time": {
+          "type": "datetime",
+          "required": false
+        },
+        "placenta_delivered": {
+          "type": "boolean",
+          "required": false
+        },
+        "baby_sex": {
+          "type": "string",
+          "required": false,
+          "max_length": 1
+        },
+        "born": {
+          "type": "choice",
+          "required": false,
+          "values": [
+            "alive",
+            "dead"
+          ]
+        },
+        "apgar_1min": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "apgar_5min": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        },
+        "apgar_10min": {
+          "type": "uint",
+          "required": false,
+          "min": 0,
+          "max": 4294967295
+        }
+      }
+    },
+    "transport": {
+      "many": false,
+      "fields": {
+        "destination": {
+          "type": "string",
+          "required": false,
+          "max_length": 100
+        },
+        "in_transport_at": {
+          "type": "datetime",
+          "required": false
+        },
+        "arrive_destination_at": {
+          "type": "datetime",
+          "required": false
+        },
+        "transfer_of_care_at": {
+          "type": "datetime",
+          "required": false
+        },
+        "transferred_to_doctor": {
+          "type": "string",
+          "required": false,
+          "max_length": 100
+        }
+      }
+    },
+    "procedures_performed": {
+      "many": true,
+      "fields": {
+        "procedure_code": {
+          "type": "string",
+          "required": true,
+          "max_length": 50
+        },
+        "performed_at": {
+          "type": "datetime",
+          "required": true
+        },
+        "performed_by": {
+          "type": "uint",
+          "required": true,
+          "min": 0,
+          "max": 4294967295
+        },
+        "details": {
+          "type": "json",
+          "required": false
+        },
+        "notes": {
+          "type": "string",
+          "required": false,
+          "max_length": 20000
+        }
+      }
+    },
+    "fluid_intake_output": {
+      "many": true,
+      "fields": {
+        "kind": {
+          "type": "choice",
+          "required": true,
+          "values": [
+            "bleeding",
+            "iv fluids",
+            "oral fluids",
+            "vomit"
+          ]
+        },
+        "phase": {
+          "type": "choice",
+          "required": true,
+          "values": [
+            "pre transport",
+            "transport"
+          ]
+        },
+        "amount": {
+          "type": "uint",
+          "required": true,
+          "min": 0,
+          "max": 4294967295
+        }
+      }
+    },
+    "physical_exam": {
+      "many": true,
+      "fields": {
+        "region": {
+          "type": "choice",
+          "required": true,
+          "values": [
+            "skin",
+            "mental",
+            "neurological",
+            "head",
+            "neck",
+            "chest",
+            "abdomen",
+            "pelvis",
+            "back",
+            "upper_arm",
+            "lower_arm",
+            "hand_wrist",
+            "upper_leg",
+            "lower_leg",
+            "ankle_foot"
+          ]
+        },
+        "side": {
+          "type": "choice",
+          "required": false,
+          "values": [
+            "none",
+            "left",
+            "right"
+          ]
+        },
+        "finding": {
+          "type": "string",
+          "required": true,
+          "max_length": 50
+        }
+      }
+    },
+    "assessments": {
+      "many": false,
+      "fields": {
+        "pulse_strength": {
+          "type": "choice",
+          "required": false,
+          "values": [
+            "normal",
+            "weak",
+            "absent",
+            "bounding"
+          ]
+        },
+        "pulse_rate": {
+          "type": "choice",
+          "required": false,
+          "values": [
+            "regular",
+            "irregular"
+          ]
+        },
+        "burn_calculation": {
+          "type": "number",
+          "required": false,
+          "min": 0,
+          "max": 999.99
+        },
+        "stroke_time": {
+          "type": "datetime",
+          "required": false
+        },
+        "stroke_facial_droop": {
+          "type": "boolean",
+          "required": false
+        },
+        "stroke_arm_drift": {
+          "type": "boolean",
+          "required": false
+        },
+        "stroke_abnormal_speech": {
+          "type": "boolean",
+          "required": false
+        },
+        "extra_findings": {
+          "type": "string",
+          "required": false,
+          "max_length": 20000
+        }
+      }
+    },
+    "consent_forms": {
+      "many": true,
+      "fields": {
+        "form_type": {
+          "type": "choice",
+          "required": true,
+          "values": [
+            "consent",
+            "ama"
+          ]
+        },
+        "language": {
+          "type": "choice",
+          "required": true,
+          "values": [
+            "en",
+            "es"
+          ]
+        },
+        "signer_name": {
+          "type": "string",
+          "required": true,
+          "max_length": 100
+        },
+        "signed_at": {
+          "type": "datetime",
+          "required": true
+        },
+        "text_version": {
+          "type": "uint",
+          "required": true,
+          "min": 1,
+          "max": 4294967295
+        },
+        "signature_key": {
+          "type": "string",
+          "required": false,
+          "max_length": 255
+        },
+        "witness_name": {
+          "type": "string",
+          "required": false,
+          "max_length": 100
+        },
+        "witness_signed_at": {
+          "type": "datetime",
+          "required": false
+        },
+        "witness_signature_key": {
+          "type": "string",
+          "required": false,
+          "max_length": 255
+        }
+      }
+    }
+  }
+}

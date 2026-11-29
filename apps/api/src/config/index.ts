@@ -1,6 +1,7 @@
 // Author(s): Kaitlyn Clevidence
 // Start date: 2026-11-07
-// Last updated: 2026-11-07
+// Last updated: 2026-11-28
+// P5: MVP
 // Purpose: only file that reads env variables; fails if something is missing 
 
 function required(name: string): string {
@@ -19,4 +20,9 @@ export const config = {
   },
   port: Number(process.env.API_PORT || 3000),
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  
+  // DEMO ONLY. Until real login exists, saving a chart needs to know who is
+  // saving it. With DEMO_MODE=true the API accepts an "X-Demo-User" header (a
+  // user id) as that identity, with no password.
+  demoMode: process.env.DEMO_MODE === 'true',
 };

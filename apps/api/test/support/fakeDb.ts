@@ -27,7 +27,6 @@ function dialectWith(driver: Driver) {
   };
 }
 
-// A database that accepts every query and records it. Every read returns no rows.
 export function makeDb() {
   const queries: CompiledQuery[] = [];
   const db = new Kysely<Database>({
@@ -51,7 +50,6 @@ function driverFor(connection: DatabaseConnection): Driver {
   };
 }
 
-// A database whose every query fails with the given error.
 export function makeFailingDb(error: unknown) {
   return new Kysely<Database>({
     dialect: dialectWith(
@@ -67,8 +65,6 @@ export function makeFailingDb(error: unknown) {
   });
 }
 
-// A database that answers every read with these rows, as mysql2 would hand them
-// back. Use it to test how a repository converts what the driver returns.
 export function makeDbReturning(rows: Record<string, unknown>[]) {
   return new Kysely<Database>({
     dialect: dialectWith(
@@ -82,7 +78,28 @@ export function makeDbReturning(rows: Record<string, unknown>[]) {
   });
 }
 
-// The rows an INSERT would write, as { column: value } objects (one per row).
+export function makeDbWithInsertIds(firstId = 1) {
+  const queries: CompiledQuery[] = [];
+  let next = firstId;
+  const db = new Kysely<Database>({
+    dialect: dialectWith(
+      driverFor({
+        executeQuery: async <R>(query: CompiledQuery): Promise<QueryResult<R>> => {
+          queries.push(query);
+          if (/^insert /i.test(query.sql)) {
+            return { rows: [], insertId: BigInt(next++), numAffectedRows: 1n };
+          }
+          return { rows: [] };
+        },
+        streamQuery: () => {
+          throw new Error("streaming is not used in these tests");
+        },
+      })
+    ),
+  });
+  return { db, queries };
+}
+
 export function rowsOf(query: CompiledQuery): Record<string, unknown>[] {
   const match = /^insert into `[^`]+` \((.+?)\) values /.exec(query.sql);
   if (!match) throw new Error(`rowsOf: not an insert: ${query.sql}`);

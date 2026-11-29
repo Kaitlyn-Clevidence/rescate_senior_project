@@ -1,4 +1,6 @@
-# Rescate de San Carlos: ePCR 2.0 (prototype)
+# Rescate de San Carlos: ePCR 2.0
+
+Documentation: start at [`docs/README.md`](docs/README.md).
 
 Rewrite of the Rescate patient care report system. The current goal is the P4 prototype: prove the stack end to end, from database to API to web page.
 
@@ -18,7 +20,7 @@ Browser (React + Vite)  →  Fastify routes  →  Repositories (Kysely)  →  My
   - Look up by **patient number** (patient details plus all their charts) or **chart number** (one chart).
   - Dates are shown in readable form.
   - English/Spanish switch.
-  - Light / Dark / Auto theme. Colors come from variables in `src/index.css`.
+  - Light / Dark / Auto theme. Colors and fonts are defined once in `apps/web/src/theme/tokens.ts` and the MUI theme is built from them.
   - The last result is cached in the browser for 30 minutes.
 
 ## How to Run
@@ -55,25 +57,28 @@ Requires Docker Desktop (running) and Node 24 or newer.
 4. Create the tables and load sample data. This runs **every migration** in `apps/api/migrations/` in number order, then **every seed file** in `apps/api/seeds/` in number order. Use the loops below instead of naming files one by one, so a new migration or seed file is picked up without changing this README:
    ```bash
    for f in apps/api/migrations/*.sql; do
-     docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" rescate' < "$f" || break
+     docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 rescate' < "$f" || break
    done
    ```
    ```bash
    for f in apps/api/seeds/*.sql; do
-     docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" rescate' < "$f" || break
+     docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 rescate' < "$f" || break
    done
    ```
    **Windows PowerShell:** 
    ```powershell
+   $OutputEncoding = [System.Text.UTF8Encoding]::new()
    Get-ChildItem .\apps\api\migrations\*.sql | Sort-Object Name | ForEach-Object {
-     Get-Content -Raw $_.FullName | docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" rescate'
+     Get-Content -Raw $_.FullName | docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 rescate'
    }
    Get-ChildItem .\apps\api\seeds\*.sql | Sort-Object Name | ForEach-Object {
-     Get-Content -Raw $_.FullName | docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" rescate'
+     Get-Content -Raw $_.FullName | docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 rescate'
    }
    ```
 
    **Important:** this is for a **new, empty database**. The migrations add and drop columns, so running them again on a database that already has the tables fails with errors like `Duplicate column name`. To start over cleanly, wipe the data first (`docker compose down -v`, then `docker compose up -d`, wait for `healthy`) and repeat this step. If you already have a database and a new migration arrives, run only that one file, or wipe and redo this step.
+
+   **Accented letters (Spanish text):** every load command includes `--default-character-set=utf8mb4`. Without it the MySQL client inside Docker reads the file as latin1 and stores `aviÃ³n` instead of `avión`. In Windows PowerShell the `$OutputEncoding` line makes the pipe send UTF-8 (the default can turn accented letters into `?`). Do not remove either.
 
    The files are run in file-name order, so migration names must keep the zero-padded number (`0001_`, `0002_`, ...). Numbers can have gaps (for example `0004` lives on another branch until it is merged); the loop runs whatever is in the folder.
 
@@ -102,6 +107,16 @@ npm run dev
 Open **http://localhost:5173**. The web app sends `/api/...` requests to the API through Vite's proxy, which strips the `/api` prefix.
 
 **Quick checks:** `http://127.0.0.1:3000/charts` and `http://127.0.0.1:3000/patients/1` should return JSON.
+
+## Chart form demo (demo mode)
+
+Saving a chart needs to know who is saving it, and real login is not built yet. For the demo, the API accepts a "demo user" (a user id in an `X-Demo-User` header, no password) **only when you turn it on**:
+
+1. Add `DEMO_MODE=true` to your `.env` (see `.env.example`). It is `false` by default, and anything other than exactly `true` counts as off, so a typo fails closed. **Fake data only, and never on a shared or real database.**
+2. Make sure the fake demo users are in the database. Setup step 4 loads them (`apps/api/seeds/002_demo_users_seed.sql`); to add only them to an existing database, run that one file (it is safe to run again).
+3. Start the API as usual. The New chart page then has a "Who is filling this out?" picker. Charts you save go into whatever database the API uses, so use a fake-data database.
+
+What the form can call, with real example requests and every field, is in [`docs/api-reference.md`](docs/api-reference.md).
 
 ## Lint and typecheck
 
@@ -154,6 +169,6 @@ Other database commands: `docker compose down` stops the database and keeps the 
 ```
 apps/api/    Fastify API  (src/config, src/db, src/http, src/repositories, migrations/, seeds/)
 apps/web/    React app
-docs/        prototype plan, repo map, to-do list
+docs/        overview, architecture, API reference, rules, to-do list (start at docs/README.md)
 legacy/      read-only copy of the old system
 ```

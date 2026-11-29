@@ -3,9 +3,7 @@
 // P5: MVP
 // Purpose: tests that ChartRepository.insertSubmitted saves every section of a
 // chart, for both call types, into the right tables of a real MySQL database,
-// and that a failure at any point saves nothing. Runs only when RUN_DB_TESTS is
-// set. It makes its own users and charts, tagged with a unique marker, and
-// deletes only those rows.
+// and that a failure at any point saves nothing. 
 
 import { randomUUID } from "node:crypto";
 import { sql } from "kysely";
@@ -13,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { config } from "../src/config/index.js";
 import { createDb } from "../src/db/index.js";
 import type { ChartSections, NewAmbulanceChart, NewClinicChart } from "../src/domain/Chart.js";
+import { createAttachmentRepository } from "../src/repositories/AttachmentRepository.js";
 import { createChartRepository } from "../src/repositories/ChartRepository.js";
 
 describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted saves every section to MySQL", () => {
@@ -38,8 +37,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted saves every section 
   });
 
   afterAll(async () => {
-    // deleting a chart also removes its section rows (cascade)
     if (createdChartIds.length > 0) {
+      await db.deleteFrom("chart_forms").where("chart_id", "in", createdChartIds).execute();
       await db.deleteFrom("charts").where("chart_id", "in", createdChartIds).execute();
     }
     await db.deleteFrom("patients").where("last_name", "like", `${marker}%`).execute();
@@ -47,7 +46,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted saves every section 
     await db.destroy();
   });
 
-  // All the rows a chart has in one table, read straight from MySQL.
   async function rowsIn(table: string, chartId: number) {
     const result = await sql<Record<string, unknown>>`
       select * from ${sql.table(table)} where chart_id = ${chartId}
@@ -55,8 +53,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted saves every section 
     return result.rows;
   }
 
-  // Every section a chart can have, filled in. Vehicle accident is for
-  // ambulance charts only, so it is left out unless asked for.
   function allSections(options: { vehicleAccident: boolean }): ChartSections {
     return {
       crew: [{ user_id: crewUserId, role_on_call: "driver" }],
@@ -325,12 +321,148 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted saves every section 
     expect(await rowsIn("clinic_visits", saved.chart_id)).toHaveLength(1);
   });
 
+  describe("signature files", () => {
+    const signedAt = () => at("10:40");
+    const consent = (extra: Record<string, unknown> = {}) => ({
+      form_type: "ama" as const,
+      language: "es" as const,
+      signer_name: "Test Person",
+      signed_at: signedAt(),
+      text_version: 2,
+      witness_name: "Test Witness",
+      witness_signed_at: at("10:41"),
+      ...extra,
+    });
+
+    async function attachmentsWithKey(prefix: string) {
+      const result = await sql<{ n: string }>`
+        select count(*) as n from attachments where storage_key like ${prefix + "%"}
+      `.execute(db);
+      return Number(result.rows[0].n);
+    }
+
+    it("saves the patient and witness signatures as attachments and links the form to them", async () => {
+      const saved = await charts.insertSubmitted(
+        clinicChart({
+          sections: {
+            consent_forms: [
+              consent({
+                signature_key: `uploads/${marker}/patient.png`,
+                witness_signature_key: `uploads/${marker}/witness.png`,
+              }),
+            ],
+          },
+        })
+      );
+      createdChartIds.push(saved.chart_id);
+
+      const attachments = await createAttachmentRepository(db).listByChart(saved.chart_id);
+      expect(attachments).toHaveLength(2);
+      expect(attachments).toMatchObject([
+        {
+          storage_key: `uploads/${marker}/patient.png`,
+          file_type: "image/png",
+          uploaded_by: providerId,
+          chart_id: saved.chart_id,
+          time_captured: at("10:40"),
+        },
+        {
+          storage_key: `uploads/${marker}/witness.png`,
+          file_type: "image/png",
+          uploaded_by: providerId,
+          time_captured: at("10:41"),
+        },
+      ]);
+
+      // each form column points at the right attachment
+      const [form] = await rowsIn("chart_forms", saved.chart_id);
+      expect(form.signature_attachment_id).toBe(attachments[0].attachment_id);
+      expect(form.witness_signature_attachment_id).toBe(attachments[1].attachment_id);
+
+      // and an attachment can be found by its public uuid
+      const found = await createAttachmentRepository(db).findByUuid(attachments[0].attachment_uuid);
+      expect(found?.attachment_id).toBe(attachments[0].attachment_id);
+    });
+
+    it("saves a form with no signature files and creates no attachments", async () => {
+      const before = await attachmentsWithKey(`uploads/${marker}/none`);
+      const saved = await charts.insertSubmitted(
+        clinicChart({ sections: { consent_forms: [consent({ witness_name: undefined })] } })
+      );
+      createdChartIds.push(saved.chart_id);
+
+      const [form] = await rowsIn("chart_forms", saved.chart_id);
+      expect(form.signature_attachment_id).toBeNull();
+      expect(form.witness_signature_attachment_id).toBeNull();
+      expect(await createAttachmentRepository(db).listByChart(saved.chart_id)).toEqual([]);
+      expect(await attachmentsWithKey(`uploads/${marker}/none`)).toBe(before);
+    });
+
+    it("links several forms to their own signatures", async () => {
+      const saved = await charts.insertSubmitted(
+        clinicChart({
+          sections: {
+            consent_forms: [
+              consent({ form_type: "consent", signature_key: `uploads/${marker}/first.png` }),
+              consent({ signature_key: `uploads/${marker}/second.png`, witness_signature_key: `uploads/${marker}/second-w.png` }),
+            ],
+          },
+        })
+      );
+      createdChartIds.push(saved.chart_id);
+
+      const attachments = await createAttachmentRepository(db).listByChart(saved.chart_id);
+      const forms = await rowsIn("chart_forms", saved.chart_id);
+      const keyOf = (id: unknown) => attachments.find((a) => a.attachment_id === id)?.storage_key;
+
+      expect(forms).toHaveLength(2);
+      expect(keyOf(forms[0].signature_attachment_id)).toBe(`uploads/${marker}/first.png`);
+      expect(forms[0].witness_signature_attachment_id).toBeNull();
+      expect(keyOf(forms[1].signature_attachment_id)).toBe(`uploads/${marker}/second.png`);
+      expect(keyOf(forms[1].witness_signature_attachment_id)).toBe(`uploads/${marker}/second-w.png`);
+    });
+
+    it("saves no attachments, no form and no chart when the form is rejected after its signatures were saved", async () => {
+      const before = await countsFor(providerId);
+      const prefix = `uploads/${marker}/rolledback`;
+
+      await expect(
+        charts.insertSubmitted(
+          clinicChart({
+            sections: {
+              consent_forms: [
+                consent({
+                  text_version: -1,
+                  signature_key: `${prefix}-patient.png`,
+                  witness_signature_key: `${prefix}-witness.png`,
+                }),
+              ],
+            },
+          })
+        )
+      ).rejects.toThrow();
+
+      expect(await attachmentsWithKey(prefix)).toBe(0);
+      expect(await countsFor(providerId)).toEqual(before);
+    });
+
+    it("saves nothing when a signature has no storage key", async () => {
+      const before = await countsFor(providerId);
+
+      await expect(
+        charts.insertSubmitted(
+          clinicChart({ sections: { consent_forms: [consent({ signature_key: "  " })] } })
+        )
+      ).rejects.toThrow("storage_key is required");
+
+      expect(await countsFor(providerId)).toEqual(before);
+    });
+  });
+
   describe("a failure saves nothing at all", () => {
     it("when the last section fails after every other section was written", async () => {
       const before = await countsFor(providerId);
       const sections = allSections({ vehicleAccident: false });
-      // The last section written is the consent form. A text_version of -1 is
-      // out of range for an unsigned column, so MySQL rejects it.
       sections.consent_forms = [{ ...sections.consent_forms![0], text_version: -1 }];
 
       await expect(charts.insertSubmitted(clinicChart({ sections }))).rejects.toThrow();

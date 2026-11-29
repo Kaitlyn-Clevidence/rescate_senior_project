@@ -1,5 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-16-2026
+// Updated: 11-28-2026
 // P5: MVP
 // Purpose: tests ChartRepository.insertSubmitted against a real MySQL
 // database, including that a failure partway through saves nothing.
@@ -10,15 +11,14 @@ import { config } from "../src/config/index.js";
 import { createDb } from "../src/db/index.js";
 import type { NewClinicChart } from "../src/domain/Chart.js";
 import { createChartRepository } from "../src/repositories/ChartRepository.js";
+import { isDuplicateKeyError } from "../src/repositories/helpers.js";
 
 describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted against MySQL", () => {
   const db = createDb(config.db);
   const charts = createChartRepository(db);
   const marker = `SliceTest-${randomUUID().slice(0, 8)}`;
   const createdChartIds: number[] = [];
-  // patients with no name cannot be found by the marker, so track their ids
   const createdPatientIds: number[] = [];
-  // charts.created_by points at users, so the tests need a real provider.
   let testUserId = 0;
 
   beforeAll(async () => {
@@ -57,8 +57,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted against MySQL", () =
     };
   }
 
-  // Count only this file's own rows, so other test files running against the
-  // same database at the same time cannot change the numbers.
   async function count(table: "charts" | "patients") {
     if (table === "charts") {
       const row = await db
@@ -88,8 +86,29 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted against MySQL", () =
     await db.destroy();
   });
 
+  it("refuses a second chart with the same incident number, and saves nothing of it", async () => {
+    const number = `DUP-${marker}`;
+    const first = await charts.insertSubmitted(makeChart({ incident_number: number }));
+    createdChartIds.push(first.chart_id);
+    const before = await count("charts");
+
+    const error = await charts.insertSubmitted(makeChart
+      ({ incident_number: number })).then(() => null, (e: unknown) => e);
+
+    expect(isDuplicateKeyError(error)).toBe(true);
+    expect(await count("charts")).toBe(before);
+  });
+
+  it("allows many charts with no incident number (older charts have none)", async () => {
+    const a = await charts.insertSubmitted(makeChart());
+    const b = await charts.insertSubmitted(makeChart());
+    createdChartIds.push(a.chart_id, b.chart_id);
+
+    expect(a.chart_id).not.toBe(b.chart_id);
+  });
+
   it("saves the patient, chart, clinic row and vitals together", async () => {
-    const saved = await charts.insertSubmitted(makeChart({ incident_number: "INC-TEST" }));
+    const saved = await charts.insertSubmitted(makeChart({ incident_number: `INC-${marker}` }));
     createdChartIds.push(saved.chart_id);
 
     expect(saved.chart_uuid).toMatch(/^[0-9a-f-]{36}$/);
@@ -104,7 +123,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted against MySQL", () =
       nature_of_call: "bp_check",
       call_type: "clinic",
       created_by: testUserId,
-      incident_number: "INC-TEST",
+      incident_number: `INC-${marker}`,
       is_completed: 1,
       narrative: "Patient came in for a blood pressure check and left stable.",
     });
@@ -216,8 +235,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted against MySQL", () =
           patient: {
             new_patient: { first_name: "Test", last_name: rollbackMarker, gender: "F" },
           },
-          // Negative value is out of range for an unsigned column, so the
-          // vitals insert fails after the patient, chart and clinic rows.
           sections: { vitals: [{ recorded_at: new Date(), heart_rate: -5 }] },
         })
       )

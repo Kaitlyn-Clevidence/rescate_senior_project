@@ -6,7 +6,8 @@
 
 import { sql, type Kysely } from "kysely";
 import type { Database } from "../db/types.js";
-import type { NewChart } from "../domain/Chart.js";
+import type { ChartDetail, NewChart } from "../domain/Chart.js";
+import { readChart } from "./chart/readChart.js";
 import {
   insertSubmittedChart,
   type SavedChart,
@@ -27,6 +28,9 @@ export interface ChartRepository {
   // Saves a whole submitted chart in one transaction. Insert only: there is
   // deliberately no update or delete (FR12).
   insertSubmitted(chart: NewChart): Promise<SavedChart>;
+  // A whole saved chart, put back together from every table it was written to.
+  findById(chartId: number): Promise<ChartDetail | undefined>;
+  findByUuid(chartUuid: string): Promise<ChartDetail | undefined>;
 }
 
 export function createChartRepository(
@@ -60,5 +64,8 @@ export function createChartRepository(
         .execute(),
 
     insertSubmitted: (chart: NewChart) => insertSubmittedChart(db, chart),
+
+    findById: (chartId: number) => readChart(db, { chart_id: chartId }),
+    findByUuid: (chartUuid: string) => readChart(db, { chart_uuid: chartUuid }),
   };
 }

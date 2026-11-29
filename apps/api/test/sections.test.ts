@@ -1,6 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-16-2026
-// Updated: 11-17-2026
+// Updated: 11-28-2026
 // P5: MVP
 // Purpose: tests the section registry, which decides which chart sections
 // are required for each call type, nature of call, and checkbox combination.
@@ -73,64 +73,46 @@ describe("section registry", () => {
 });
 
 describe("the 25 natures of call", () => {
-  it("has 25 natures with no duplicates", () => {
-    expect(NATURES_OF_CALL).toHaveLength(25);
-    expect(new Set(NATURES_OF_CALL).size).toBe(25);
+  it("has 21 natures with no duplicates", () => {
+    expect(NATURES_OF_CALL).toHaveLength(21);
+    expect(new Set(NATURES_OF_CALL).size).toBe(21);
   });
 
-  it("gives these 13 natures a short form", () => {
+  it("no longer has the natures the sponsor moved to Trauma Cause", () => {
+    for (const removed of [
+      "assault", "stab_gun_shot", "animal_bite_sting", "burn", "fall",
+      "industrial_accident", "drowning", "vehicle_accident",
+    ]) {
+      expect(NATURES_OF_CALL).not.toContain(removed);
+    }
+  });
+
+  it("has the new natures the sponsor asked for", () => {
+    for (const added of [
+      "abd_pain", "stroke", "cardiac_arrest_death", "seizure", "diabetic_problem",
+      "mental_health", "drugs_alcohol", "wound_check", "nausea_vomiting",
+      "heat_injury", "cold_injury",
+    ]) {
+      expect(NATURES_OF_CALL).toContain(added);
+    }
+  });
+
+  it("gives these 10 natures a short form", () => {
     expect([...SHORT_FORM_NATURES].sort()).toEqual(
       [
-        "bp_check", "injection", "minor_wound", "suture_removal",
-        "abd_pain", "animal_bite_sting", "burn", "fall", "assault",
-        "industrial_accident", "mental_health", "drugs_alcohol", "diabetic_problem",
+        "bp_check", "injection", "minor_wound", "suture_removal", "abd_pain",
+        "mental_health", "drugs_alcohol", "diabetic_problem", "wound_check",
+        "nausea_vomiting",
       ].sort()
     );
   });
 
   it.each([
-    "stroke", "cardiac_arrest_death", "drowning",
-    "stab_gun_shot", "seizure", "vehicle_accident",
+    "cardiac", "ob", "pulmonary", "trauma", "significant_injury_or_illness",
+    "medical_other", "stroke", "cardiac_arrest_death", "seizure", "heat_injury",
+    "cold_injury",
   ] as const)("%s is always the full chart", (nature) => {
     expect(usesFullChart("clinic", nature, false)).toBe(true);
-  });
-
-  it("abd pain short form: baseline, patient info, vitals, physical exam", () => {
-    expect([...requiredSections("clinic", "abd_pain", short)].sort()).toEqual(
-      ["clinic", "crew", "chart_patient_info", "vitals", "physical_exam", "consent_forms"].sort()
-    );
-  });
-
-  it("burn short form: baseline, patient info, vitals, wound care, burn assessment", () => {
-    expect([...requiredSections("clinic", "burn", short)].sort()).toEqual(
-      [
-        "clinic", "crew", "chart_patient_info", "vitals", "wound_care",
-        "assessments", "consent_forms",
-      ].sort()
-    );
-  });
-
-  it("diabetic problem short form includes medications given", () => {
-    expect(requiredSections("clinic", "diabetic_problem", short)).toEqual([
-      "clinic", "crew", "chart_patient_info", "vitals", "medications_given",
-      "consent_forms",
-    ]);
-  });
-
-  it("fall short form: vitals and physical exam, but wound care is not forced", () => {
-    const required = requiredSections("clinic", "fall", short);
-
-    expect(required).toContain("physical_exam");
-    expect(required).toContain("vitals");
-    expect(required).not.toContain("wound_care");
-  });
-
-  it("mental health and drugs/alcohol short forms: patient info and vitals only", () => {
-    for (const nature of ["mental_health", "drugs_alcohol"] as const) {
-      expect(requiredSections("clinic", nature, short)).toEqual([
-        "clinic", "crew", "chart_patient_info", "vitals", "consent_forms",
-      ]);
-    }
   });
 
   it("a short form is always a subset of the same nature's full chart", () => {
@@ -184,15 +166,12 @@ const SHORT_FORMS: Record<string, string[]> = {
   injection: ["chart_patient_info", "medications_given"],
   minor_wound: ["wound_care"],
   suture_removal: ["wound_care"],
+  wound_check: ["wound_care"],
   abd_pain: ["chart_patient_info", "vitals", "physical_exam"],
-  animal_bite_sting: ["chart_patient_info", "vitals", "wound_care"],
-  burn: ["chart_patient_info", "vitals", "wound_care", "assessments"],
-  fall: ["vitals", "physical_exam"],
-  assault: ["vitals", "wound_care", "physical_exam"],
-  industrial_accident: ["vitals", "wound_care", "physical_exam"],
   mental_health: ["chart_patient_info", "vitals"],
   drugs_alcohol: ["chart_patient_info", "vitals"],
   diabetic_problem: ["chart_patient_info", "vitals", "medications_given"],
+  nausea_vomiting: ["chart_patient_info", "vitals"],
 };
 // The full chart always has patient info and vitals, plus whatever the nature
 // needs on top.
@@ -201,12 +180,8 @@ const FULL_EXTRAS: Record<string, string[]> = {
   diabetic_problem: ["medications_given"],
   minor_wound: ["wound_care"],
   suture_removal: ["wound_care"],
-  animal_bite_sting: ["wound_care"],
-  burn: ["wound_care", "assessments"],
-  assault: ["wound_care", "physical_exam"],
-  industrial_accident: ["wound_care", "physical_exam"],
+  wound_check: ["wound_care"],
   abd_pain: ["physical_exam"],
-  fall: ["physical_exam"],
   ob: ["obstetrics"],
 };
 

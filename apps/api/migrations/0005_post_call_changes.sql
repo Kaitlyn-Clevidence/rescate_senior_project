@@ -2,9 +2,8 @@
 -- Start date: 2026-11-18
 -- Last updated: 2026-11-18
 -- P5: MVP
--- Purpose: schema changes needed after the call with Bryan
+-- Purpose: schema changes needed after the call with Bryan on 11/17
 -- Requires 0001, 0002 and 0003 migrations on DB
-
 
 -- Anonymous patients still need a patient row, but identity fields are optional
 ALTER TABLE patients

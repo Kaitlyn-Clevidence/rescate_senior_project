@@ -48,6 +48,8 @@ function makeRepositories(): Repositories {
       listChartsByPatientId: async (patientId) =>
         patientId === 3 ? [chart2] : [],
       insertSubmitted: async () => ({ chart_id: 99, chart_uuid: "fake-uuid" }),
+      findById: async () => undefined,
+      findByUuid: async () => undefined,
     },
     patients: {
       getPatientById: async (id) => patients.find((p) => p.patient_id === id),
@@ -188,7 +190,6 @@ describe("routing and CORS", () => {
       headers: { origin: "http://evil.example" },
     });
 
-    // the header may only ever name the configured origin, never echo the caller's or use *
     expect(res.headers["access-control-allow-origin"]).not.toBe("http://evil.example");
     expect(res.headers["access-control-allow-origin"]).not.toBe("*");
   });

@@ -1,11 +1,9 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-24-2026
+// Updated: 11-28-2026
 // P5: MVP
 // Purpose: checks that each section writer puts every field into the right
 // column, and that a field left out is stored as NULL (or the database default).
-// Each test fills in every field with a different value, so a field that is
-// dropped, swapped, or written to the wrong column makes a test fail.
-// Whether MySQL accepts these rows is checked by the real-database tests.
 
 import { describe, expect, it } from "vitest";
 import {
@@ -13,6 +11,7 @@ import {
   writeAssessment,
   writeChartPatientInfo,
   writeClinicVisit,
+  writeConsentForms,
   writeCrew,
   writeFluidIntakeOutput,
   writeMedicationsGiven,
@@ -22,7 +21,7 @@ import {
   writeVehicleAccident,
   writeWoundCare,
 } from "../src/repositories/chart/sectionWriters.js";
-import { makeDb, rowOf, rowsOf } from "./support/fakeDb.js";
+import { makeDb, makeDbWithInsertIds, rowOf, rowsOf } from "./support/fakeDb.js";
 
 const t1 = new Date("2026-11-24T10:00:00Z");
 const t2 = new Date("2026-11-24T10:05:00Z");
@@ -269,7 +268,6 @@ describe("writeMedicationsGiven", () => {
       results: "BP improved",
       complications: "none",
     });
-    // a medication with nothing else filled in: not an infusion, the rest NULL
     expect(plain).toMatchObject({
       medication_name: "saline",
       is_infusion: 0,
@@ -427,5 +425,137 @@ describe("writeAssessment", () => {
     expect(row.stroke_abnormal_speech).toBeNull();
     // not sent as NULL, because the column is NOT NULL DEFAULT 0
     expect(row.burn_calculation).toBeUndefined();
+  });
+});
+
+describe("writeConsentForms and signatures", () => {
+  const form = {
+    form_type: "consent" as const,
+    language: "es" as const,
+    signer_name: "Test Person",
+    signed_at: t1,
+    text_version: 3,
+  };
+  const uploader = 77;
+
+  // the query that inserts into the given table, and the rows it writes
+  const insertsInto = (queries: { sql: string }[], table: string) =>
+    queries.filter((q) => q.sql.startsWith(`insert into \`${table}\``));
+
+  it("saves the form with no attachment when there is no signature file", async () => {
+    const { db, queries } = makeDbWithInsertIds();
+
+    await writeConsentForms(db, 9, [form], uploader);
+
+    expect(insertsInto(queries, "attachments")).toEqual([]);
+    expect(rowOf(queries[0])).toEqual({
+      chart_id: 9,
+      form_type: "consent",
+      language: "es",
+      signer_name: "Test Person",
+      signed_at: t1,
+      signature_attachment_id: null,
+      text_version: 3,
+      witness_name: null,
+      witness_signed_at: null,
+      witness_signature_attachment_id: null,
+    });
+  });
+
+  it("saves the patient's signature as an attachment first, then links the form to it", async () => {
+    const { db, queries } = makeDbWithInsertIds(40);
+
+    await writeConsentForms(db, 9, [{ ...form, signature_key: "uploads/sig-1.png" }], uploader);
+
+    // the attachment must be saved before the form that points at it
+    expect(queries.map((q) => /^insert into `(\w+)`/.exec(q.sql)?.[1])).toEqual([
+      "attachments",
+      "chart_forms",
+    ]);
+    const attachment = rowOf(queries[0]);
+    expect(attachment).toMatchObject({
+      chart_id: 9,
+      storage_key: "uploads/sig-1.png",
+      file_type: "image/png",
+      uploaded_by: uploader,
+      time_captured: t1,
+    });
+    expect(String(attachment.attachment_uuid)).toMatch(/^[0-9a-f-]{36}$/);
+    const saved = rowOf(queries[1]);
+    expect(saved.signature_attachment_id).toBe(40); // the id the attachment got
+    expect(saved.witness_signature_attachment_id).toBeNull();
+  });
+
+  it("saves the witness signature too, linked to its own attachment and time", async () => {
+    const { db, queries } = makeDbWithInsertIds(10);
+
+    await writeConsentForms(
+      db,
+      9,
+      [
+        {
+          ...form,
+          form_type: "ama",
+          signature_key: "uploads/patient.png",
+          witness_name: "Test Witness",
+          witness_signed_at: t2,
+          witness_signature_key: "uploads/witness.png",
+        },
+      ],
+      uploader
+    );
+
+    const [patientAttachment, witnessAttachment] = rowsOf(queries[0]).concat(rowsOf(queries[1]));
+    expect(patientAttachment).toMatchObject({ storage_key: "uploads/patient.png", time_captured: t1 });
+    expect(witnessAttachment).toMatchObject({ storage_key: "uploads/witness.png", time_captured: t2 });
+    expect(rowOf(queries[2])).toMatchObject({
+      form_type: "ama",
+      witness_name: "Test Witness",
+      witness_signed_at: t2,
+      signature_attachment_id: 10,
+      witness_signature_attachment_id: 11,
+    });
+  });
+
+  it("uses the patient's signing time for the witness signature when the witness has no time", async () => {
+    const { db, queries } = makeDbWithInsertIds();
+
+    await writeConsentForms(
+      db,
+      9,
+      [{ ...form, witness_name: "W", witness_signature_key: "uploads/witness.png" }],
+      uploader
+    );
+
+    expect(rowOf(queries[0]).time_captured).toEqual(t1);
+  });
+
+  it("links each of several forms to its own signatures", async () => {
+    const { db, queries } = makeDbWithInsertIds(1);
+
+    await writeConsentForms(
+      db,
+      9,
+      [
+        { ...form, signature_key: "uploads/a.png", witness_signature_key: "uploads/a-w.png" },
+        { ...form, form_type: "ama", signature_key: "uploads/b.png" },
+      ],
+      uploader
+    );
+
+    const forms = rowsOf(insertsInto(queries, "chart_forms")[0] as never);
+    expect(forms).toMatchObject([
+      { form_type: "consent", signature_attachment_id: 1, witness_signature_attachment_id: 2 },
+      { form_type: "ama", signature_attachment_id: 3, witness_signature_attachment_id: null },
+    ]);
+  });
+
+  it("does not save the form if a signature has no storage key", async () => {
+    const { db, queries } = makeDbWithInsertIds();
+
+    await expect(
+      writeConsentForms(db, 9, [{ ...form, signature_key: "  " }], uploader)
+    ).rejects.toThrow("storage_key is required");
+    expect(insertsInto(queries, "chart_forms")).toEqual([]);
   });
 });
