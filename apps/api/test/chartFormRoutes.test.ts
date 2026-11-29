@@ -65,6 +65,7 @@ function setup(options: { demoMode?: boolean; service?: ChartService } = {}) {
         findCandidates: async () => [] 
       },
     },
+    {}, // no account service in these tests
     { chartService, 
       charts: { findById: async (id: number) => stored.get(id) }, 
       users, 

@@ -84,11 +84,14 @@ describe("UserRepository", () => {
     });
   });
 
-  it("has no way to create, change or remove a user", () => {
+  it("offers the staff lookups and the invite and setup methods, and no way to delete or edit a user", () => {
     const { db } = makeDb();
 
+    // the account methods are from the login branch (invites, setup links); the staff
+    // lookups are the chart form's. Nothing here removes a user or edits a role.
     expect(Object.keys(createUserRepository(db)).sort()).toEqual([
-      "findById", "findByIds", "listActive", "listProviders",
+      "completeSetup", "consumeToken", "create", "findByEmail", "findById", "findByIds",
+      "listActive", "listProviders", "saveToken",
     ]);
   });
 });

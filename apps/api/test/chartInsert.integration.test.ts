@@ -27,7 +27,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted against MySQL", () =
       .values({
         username: marker,
         password_hash: "not-a-real-hash",
-        email: null,
+        email: `${marker}@example.test`,
         phone: null,
         name: "Slice Test Provider",
         certifications: null,

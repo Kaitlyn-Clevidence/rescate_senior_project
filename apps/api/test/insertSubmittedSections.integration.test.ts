@@ -28,7 +28,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted saves every section 
     async function makeUser(username: string, name: string) {
       const result = await db
         .insertInto("users")
-        .values({ username, password_hash: "not-a-real-hash", email: null, phone: null, name, certifications: null })
+        .values({ username, password_hash: "not-a-real-hash", email: `${username}@example.test`, phone: null, name, certifications: null })
         .executeTakeFirstOrThrow();
       return Number(result.insertId);
     }

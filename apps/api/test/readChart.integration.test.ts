@@ -28,7 +28,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("reading a saved chart back from MySQ
     const makeUser = async (username: string, name: string) => {
       const result = await db
         .insertInto("users")
-        .values({ username, password_hash: "x", email: null, phone: null, name, certifications: null })
+        .values({ username, password_hash: "x", email: `${username}@example.test`, phone: null, name, certifications: null })
         .executeTakeFirstOrThrow();
       return Number(result.insertId);
     };

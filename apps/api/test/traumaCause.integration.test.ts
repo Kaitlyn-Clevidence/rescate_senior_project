@@ -37,7 +37,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("trauma causes against MySQL", () => 
     retiredId = Number(retired.insertId);
     const user = await db
       .insertInto("users")
-      .values({ username: marker, password_hash: "x", email: null, phone: null, name: "Cause Test", certifications: null })
+      .values({ username: marker, password_hash: "x", email: `${marker}@example.test`, phone: null, name: "Cause Test", certifications: null })
       .executeTakeFirstOrThrow();
     userId = Number(user.insertId);
   });

@@ -30,7 +30,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("legacy archive and audit log against
       .values({
         username: `AuditTest-${id}`,
         password_hash: "not-a-real-hash",
-        email: null,
+        email: `audit-${id}@example.test`,
         phone: null,
         name: "Audit Test Admin",
         certifications: null,

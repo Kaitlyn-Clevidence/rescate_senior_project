@@ -1,8 +1,8 @@
 //  Author(s): Kaitlyn Clevidence, Isabel Sullivan
 //  P5: MVP
-//  Purpose: Kysely types for every table in migrations 0001-0003, 0005 and the
-//  draft 0006. user_tokens is from 0004, which is on the 12-user-registration
-//  branch and not merged here yet.
+//  Purpose: Kysely types for every table in migrations 0001 to 0008, including
+//  the login and invite tables (user_tokens) from 0004. 0004 is from the
+//  12-user-registration branch and is merged here now.
 //  Conventions (mysql2 defaults):
 //   - BOOLEAN columns arrive as 0/1
 //   - DECIMAL columns arrive as strings (see NullableDecimal below)
@@ -60,19 +60,6 @@ export interface ChartsTable {
 }
 
 // ---- 0002 ----
-export interface UsersTable {
-  user_id: Generated<number>;
-  username: string;
-  password_hash: string;
-  email: string | null;
-  phone: string | null;
-  name: string;
-  role: Generated<Role>;
-  certifications: string | null;
-  language_preferred: Generated<Language>;
-  is_active: Generated<number>;
-}
-
 export interface AmbulanceCallsTable {
   chart_id: number;
   incident_location: string | null; // added in 0003
@@ -354,6 +341,33 @@ export interface AuditLogTable {
   ip_address: string | null;
   user_agent: string | null;
   details: unknown | null; // JSON; never put PHI here
+  created_at: Generated<Date>;
+}
+
+export interface UsersTable {
+  user_id: Generated<number>;
+  username: string | null;
+  password_hash: string | null;
+  email: string;
+  phone: string | null;
+  name: string | null;
+  role: Generated<"admin" | "provider" | "board" | "trainee">;
+  certifications: string | null;
+  language_preferred: Generated<"en" | "es">;
+  is_active: Generated<number>
+  invited_by: number | null;
+  created_at: Generated<Date>;
+  password_set_at: Date | null;
+  last_login_at: Date | null;
+}
+
+export interface UserTokensTable {
+  token_id: Generated<number>;
+  user_id: number;
+  token_hash: string;
+  purpose: "setup" | "reset";
+  expires_at: Date;
+  used_at: Date | null;
   created_at: Generated<Date>;
 }
 
