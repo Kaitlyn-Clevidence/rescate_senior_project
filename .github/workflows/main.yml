@@ -81,9 +81,9 @@ jobs:
           sudo apt-get install -y mysql-client
           for f in apps/api/migrations/*.sql; do
             echo "Applying $f"
-            mysql -h 127.0.0.1 -uroot rescate < "$f"
+            mysql -h 127.0.0.1 -uroot --default-character-set=utf8mb4 rescate < "$f"
           done
-          mysql -h 127.0.0.1 -uroot rescate < apps/api/seeds/001_prototype_seed.sql
+          mysql -h 127.0.0.1 -uroot --default-character-set=utf8mb4 rescate < apps/api/seeds/001_prototype_seed.sql
 
       # RUN_DB_TESTS=1 runs the tests that talk to the real database
       - name: Test with coverage
