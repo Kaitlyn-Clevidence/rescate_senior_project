@@ -1,9 +1,9 @@
 // Author(s): Isabel Sullivan
 // Start date: 2026-11-25
-// Last updated: 2026-11-25
+// Last updated: 2026-11-30
 // P5: MVP
 // Purpose: tests AttachmentRepository against a real MySQL database
-// requires RUN_DB_TESTS to be set and migrations 0001-0006 to be run
+// requires RUN_DB_TESTS to be set and migrations 0001-0009 to be run
 
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
@@ -41,23 +41,20 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("AttachmentRepository against MySQL",
             })
             .executeTakeFirstOrThrow();
         const chartId = Number(chart.insertId);
-        const uuid = randomUUID();
+        const key = `${randomUUID()}.jpg`;
 
-        await attachments.add({
-            attachment_uuid: uuid,
+        const saved = await attachments.insert({
             chart_id: chartId,
-            storage_key: `${uuid}.jpg`,
+            storage_key: key,
             file_type: "image/jpeg",
             original_name: "wound.jpg",
             size_bytes: 1200,
-            uploaded_by: null,
-            time_captured: null,
         });
 
         const listed = await attachments.listByChart(chartId);
         expect(listed).toHaveLength(1);
-        expect(listed[0]).toMatchObject({attachment_uuid: uuid, original_name: "wound.jpg", size_bytes: 1200});
-        expect(listed[0]).not.toHaveProperty("storage_key");
-        expect(await attachments.findByUuid(uuid)).toMatchObject({storage_key: `${uuid}.jpg`});
+        expect(listed[0]).toMatchObject({attachment_uuid: saved.attachment_uuid, original_name: "wound.jpg", size_bytes: 1200});
+        expect(listed[0].uploaded_at).toBeInstanceOf(Date);
+        expect(await attachments.findByUuid(saved.attachment_uuid)).toMatchObject({storage_key: key});
     });
 });

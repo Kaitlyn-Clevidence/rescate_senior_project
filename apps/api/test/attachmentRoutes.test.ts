@@ -9,10 +9,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp, type Repositories } from "../src/http/app.js";
 import type { AttachmentService, DownloadResult, UploadResult } from "../src/services/AttachmentService.js";
 
+const unused = async()=> { throw new Error("unused")};
 const repositories: Repositories = {
-    charts: {listCharts: async () => [], getChartById: async () => undefined, listChartsByPatientId: async () => []},
-    patients: { getPatientById: async () => undefined },
+    charts: {
+        listCharts: async () => [], getChartById: async () => undefined, listChartsByPatientId: async () => [],
+        insertSubmitted: unused, findById: async () => undefined, findByUuid: async () => undefined,
+    },
+    patients: { getPatientById: async () => undefined, create: unused, findCandidates: async () => [] },
 };
+
 
 const UUID = "0b9e3c51-2f4a-4c8e-9d7b-1a2b3c4d5e6f";
 const photo = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
