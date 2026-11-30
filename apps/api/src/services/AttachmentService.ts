@@ -1,6 +1,6 @@
 // Author(s): Isabel Sullivan
 // Start date: 2026-11-24
-// Last updated: 2026-11-24
+// Last updated: 2026-11-30
 // P5: MVP
 // Purpose: rules for appending photos and files to a chart; only to a
 // submitted chart, only JPEG, PNG, HEIC or PDF up to 10 MB, and attachments
@@ -11,6 +11,9 @@ import type { AddendumRepository } from "../repositories/AddendumRepository.js";
 import type { Attachment, AttachmentRepository } from "../repositories/AttachmentRepository.js";
 import type { StorageService } from "./StorageService.js";
 
+// What the web app gets for each attachment. storage_key and attachment_id are
+// left out so the app only ever sees the random uuid
+export type PublicAttachment = Omit<Attachment, "storage_key" | "attachment_id">;
 export const MAX_ATTACHMENT_BYTES = 1024 * 1024 * 10;
 
 export interface FileType {
@@ -52,7 +55,7 @@ export interface UploadRequest {
 export type UploadResult = | { ok: true; attachment: { attachment_uuid: string; file_type: string; size_bytes: number } }
     | { ok: false; error: "chart_not_found" | "chart_not_submitted" | "empty_file" | "file_too_large" | "unsupported_file_type" };
 
-export type ListAttachmentsResult = { ok: true; attachments: Attachment[] } | { ok: false; error: "chart_not_found" };
+export type ListAttachmentsResult = { ok: true; attachments: PublicAttachment[] } | { ok: false; error: "chart_not_found" };
 
 export type DownloadResult = | { ok: true; data: Buffer; fileType: string; fileName: string }
     | { ok: false; error: "attachment_not_found" };
@@ -87,29 +90,28 @@ export function createAttachmentService(charts: Pick<AddendumRepository, "findCh
                 return { ok: false, error: "unsupported_file_type" };
             }
 
-            const uuid = randomUUID();
-            const key = `${uuid}.${type.extension}`;
+            // The file name is its own random uuid. The row gets a separate uuid from insertAttachment, which is the one the web app uses
+            const key = `${randomUUID()}.${type.extension}`;
 
             //Save file first so if insert to db fails, delete file
-            //This is so theres no file without a row pointing to it
             await storage.save(key, request.data);
+            let saved: Attachment;
             try {
-                await attachments.add({
-                    attachment_uuid: uuid,
+                saved = await attachments.insert({
                     chart_id: chartId,
                     storage_key: key,
                     file_type: type.mime,
-                    original_name: request.originalName?.slice(0, 255) || null,
+                    original_name: request.originalName?.slice(0, 255) || undefined,
                     size_bytes: request.data.length,
-                    uploaded_by: userId,
-                    time_captured: request.timeCaptured,
+                    uploaded_by: userId ?? undefined,
+                    time_captured: request.timeCaptured ?? undefined,
                 });
             } catch (error) {
                 await storage.remove(key);
                 throw error;
             }
             return {
-                ok: true, attachment: { attachment_uuid: uuid, file_type: type.mime, size_bytes: request.data.length }
+                ok: true, attachment: { attachment_uuid: saved.attachment_uuid, file_type: type.mime, size_bytes: request.data.length }
             };
         },
 
@@ -118,7 +120,8 @@ export function createAttachmentService(charts: Pick<AddendumRepository, "findCh
             if (!chart) {
                 return { ok: false, error: "chart_not_found" };
             }
-            return { ok: true, attachments: await attachments.listByChart(chartId) };
+            const rows = await attachments.listByChart(chartId);
+            return { ok: true, attachments: rows.map(({ storage_key: _key, attachment_id: _id, ...rest }) => rest) };
         },
 
         async download(uuid) {

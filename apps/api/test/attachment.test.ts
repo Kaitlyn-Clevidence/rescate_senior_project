@@ -1,15 +1,16 @@
 // Author(s): Isabel Sullivan
 // Start date: 2026-11-24
-// Last updated: 2026-11-24
+// Last updated: 2026-11-30
 // P5: MVP
 // Purpose: tests file type detection, AttachmentService rules with fakes,
 // and local file storage in a temporary folder
 
+import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { AttachmentRepository, NewAttachment, StoredAttachment } from "../src/repositories/AttachmentRepository.js";
+import type { AttachmentRepository, NewAttachment, Attachment } from "../src/repositories/AttachmentRepository.js";
 import { createAttachmentService, detectFileType } from "../src/services/AttachmentService.js";
 import { createLocalStorage, type StorageService } from "../src/services/StorageService.js";
 
@@ -18,25 +19,36 @@ const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(
 
 function makeService(options: {failInsert?: boolean} = {}){
     const files = new Map<string, Buffer>();
-    const rows: NewAttachment[]=[];
+    const rows: Attachment[]=[];
     const chartRows = new Map<number, {submitted_at: Date | null }>([
         [1, {submitted_at: new Date("2026-11-22T18:00:00Z")}],
         [2, {submitted_at: null}]
     ]);
 
     const repository: AttachmentRepository = {
-        add: async (row) => {
+        insert: async (row: NewAttachment) => {
             if(options.failInsert){
                 throw new Error("database unavailable");
             }
-            rows.push(row);
-            },
-            listByChart: async ()=>[],
-            findByUuid: async (uuid) => {
-                const row = rows.find((r)=>r.attachment_uuid===uuid);
-                return row ? ({...row, uploaded_at: new Date()} as StoredAttachment): undefined;
-            }
-        }
+            // Acts like insertAttachment: the row gets its own id and random uuid
+            const saved: Attachment = {
+                attachment_id: rows.length + 1,
+                attachment_uuid: randomUUID(),
+                chart_id: row.chart_id,
+                storage_key: row.storage_key,
+                file_type: row.file_type ?? null,
+                original_name: row.original_name ?? null,
+                size_bytes: row.size_bytes ?? null,
+                uploaded_by: row.uploaded_by ?? null,
+                time_captured: row.time_captured ?? null,
+                uploaded_at: new Date(),
+            };
+            rows.push(saved);
+            return saved;
+        },
+        listByChart: async (chartId) => rows.filter((r) => r.chart_id === chartId),
+        findByUuid: async (uuid) => rows.find((r) => r.attachment_uuid === uuid),
+    };
 
     const storage: StorageService = {
         save: async (key, data) => void files.set(key,data),
@@ -67,6 +79,21 @@ describe ("AttachmentService", ()=> {
 
         expect(await service.upload(chartId, null, request)).toEqual({ok: false, error});
         expect(files.size).toBe(0);
+    });
+
+    it("lists a chart's attachments without the storage key or row id", async () => {
+        const { service } = makeService();
+        await service.upload(1, null, upload);
+
+        const result = await service.list(1);
+
+        expect(result.ok).toBe(true);
+        if (result.ok) {
+            expect(result.attachments).toHaveLength(1);
+            expect(result.attachments[0]).toMatchObject({ original_name: "wound.jpg", file_type: "image/jpeg" });
+            expect(result.attachments[0]).not.toHaveProperty("storage_key");
+            expect(result.attachments[0]).not.toHaveProperty("attachment_id");
+        }
     });
 
     it("deletes the saved file if it fails to insert into the database", async()=> {

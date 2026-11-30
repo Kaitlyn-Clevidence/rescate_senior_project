@@ -9,14 +9,18 @@ import {afterEach, beforeEach, describe, it, expect} from "vitest";
 import {buildApp, type Repositories} from "../src/http/app.js";
 import type { AddendumService, AddNoteResult, ListNotesResult, NoteRequest } from "../src/services/AddendumService.js";
 
+const unused = async () => { throw new Error("unused"); };
 // No chart and patient routes are returned here, so return nothing
 const repositories: Repositories = {
     charts: {
         listCharts: async ()=> [],
         getChartById: async () => undefined,
-        listChartsByPatientId: async() => []
+        listChartsByPatientId: async() => [],
+        insertSubmitted: unused,
+        findById: async () => undefined,
+        findByUuid: async () => undefined,
     },
-    patients: {getPatientById: async ()=> undefined}
+    patients: { getPatientById: async () => undefined, create: unused, findCandidates: async () => [] },
 };
 
 function makeAddenda() {

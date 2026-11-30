@@ -144,7 +144,7 @@ The web app can show a photo with `<img src="/api/attachments/<uuid>">`
 
 ## Testing it locally
 
-1. Run migrations 0005 and 0006 on your local database.
+1. Run migrations 0005 and 0009 on your local database.
 2. From `apps/api`, run `npm run dev`.
 3. Mark a chart as submitted: `UPDATE charts SET submitted_at = NOW() WHERE chart_id = 1;`
 4. Add a note:
