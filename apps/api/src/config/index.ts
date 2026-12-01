@@ -20,6 +20,7 @@ export const config = {
   },
   port: Number(process.env.API_PORT || 3000),
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  attachmentsDir: process.env.ATTACHMENTS_DIR || 'attachments',
   
   //Default points to Mailpit in docker, production will set these to mail service provider
   mail: {

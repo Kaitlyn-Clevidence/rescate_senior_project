@@ -1,6 +1,6 @@
 //  Author(s): Kaitlyn Clevidence, Isabel Sullivan
 //  P5: MVP
-//  Purpose: Kysely types for every table in migrations 0001 to 0008, including
+//  Purpose: Kysely types for every table in migrations 0001 to 0009, including
 //  the login and invite tables (user_tokens) from 0004. 0004 is from the
 //  12-user-registration branch and is merged here now.
 //  Conventions (mysql2 defaults):
@@ -128,8 +128,11 @@ export interface AttachmentsTable {
   chart_id: number;
   storage_key: string;
   file_type: string | null;
+  original_name: string | null; // added in 0009: name of the uploaded file
+  size_bytes: number | null;    // added in 0009
   uploaded_by: number | null;
   time_captured: Date | null;
+  uploaded_at: Generated<Date>; // added in 0009
 }
 
 export interface ObstetricsTable {
