@@ -1,4 +1,4 @@
-// Author(s): Kaitlyn Clevidence
+// Author(s): Kaitlyn Clevidence, Isabel Sullivan
 // Start date: 2026-11-16
 // Last updated: 2026-11-24
 // P5: MVP
@@ -20,8 +20,11 @@ export interface Attachment {
   chart_id: number;
   storage_key: string;
   file_type: string | null;
+  original_name: string | null;
+  size_bytes: number | null;
   uploaded_by: number | null;
   time_captured: Date | null;
+  uploaded_at: Date;
 }
 
 export interface AttachmentRepository {
@@ -33,7 +36,7 @@ export interface AttachmentRepository {
 
 const ATTACHMENT_COLUMNS = [
   "attachment_id", "attachment_uuid", "chart_id", "storage_key",
-  "file_type", "uploaded_by", "time_captured",
+  "file_type", "original_name", "size_bytes", "uploaded_by", "time_captured", "uploaded_at",
 ] as const;
 
 export function createAttachmentRepository(

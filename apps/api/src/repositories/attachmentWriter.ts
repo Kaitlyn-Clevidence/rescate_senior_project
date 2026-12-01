@@ -1,4 +1,4 @@
-// Author(s): Kaitlyn Clevidence
+// Author(s): Kaitlyn Clevidence, Isabel Sullivan
 // Started: 11-24-2026
 // P5: MVP
 // Purpose: the one place an attachment row is inserted. Shared by
@@ -16,6 +16,8 @@ export interface NewAttachment {
   chart_id: number;
   storage_key: string; // where the file is kept; never shown to the user
   file_type?: string; // for example "image/png"
+  original_name?: string; // name of the uploaded file (added in 0009)
+  size_bytes?: number; // added in 0009
   uploaded_by?: number; // user_id
   time_captured?: Date; // when a photo was taken
 }
@@ -43,6 +45,8 @@ export async function insertAttachment(
       chart_id: attachment.chart_id,
       storage_key: attachment.storage_key,
       file_type: attachment.file_type ?? null,
+      original_name: attachment.original_name ?? null,
+      size_bytes: attachment.size_bytes ?? null,
       uploaded_by: attachment.uploaded_by ?? null,
       time_captured: attachment.time_captured ?? null,
     })
