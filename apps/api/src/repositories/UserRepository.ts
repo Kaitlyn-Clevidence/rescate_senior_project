@@ -9,7 +9,6 @@
 
 import type { Kysely } from "kysely";
 import type { Database, Role } from "../db/types.js";
-export type { Role } from "../db/types.js";
 
 export type Language = "en" | "es";
 export type TokenPurpose = "setup" | "reset";
