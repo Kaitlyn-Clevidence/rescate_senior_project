@@ -15,6 +15,12 @@ import { createTraumaCauseRepository } from "./repositories/TraumaCauseRepositor
 import { createUserRepository } from "./repositories/UserRepository.js";
 import { createChartService } from "./services/ChartService.js";
 import { buildApp } from "./http/app.js";
+import { createAddendumRepository } from "./repositories/AddendumRepository.js";
+import { createAddendumService } from "./services/AddendumService.js";
+import { createAttachmentRepository } from "./repositories/AttachmentRepository.js";
+import { createAttachmentService } from "./services/AttachmentService.js";
+import { createLocalStorage } from "./services/StorageService.js";
+
 
 const SETUP_LINK_MINUTES = 60 * 24;
 
@@ -31,10 +37,17 @@ const charts = createChartRepository(db);
 const patients = createPatientRepository(db);
 const traumaCauses = createTraumaCauseRepository(db);
 const chartService = createChartService({ charts, patients, users, traumaCauses });
+const addendumRepository = createAddendumRepository(db);
+const addenda = createAddendumService(addendumRepository);
+const attachments = createAttachmentService(
+  addendumRepository,
+  createAttachmentRepository(db),
+  createLocalStorage(config.attachmentsDir)
+);
 
 const app = buildApp(
   { charts, patients },
-  { accounts },
+  { accounts, addenda, attachments, },
   { chartService, charts, users, traumaCauses, demoMode: config.demoMode }
 );
 if (config.demoMode) {

@@ -9,6 +9,10 @@ import cors from "@fastify/cors";
 
 import type { ChartRepository } from "../repositories/ChartRepository.js";
 import type { PatientRepository } from "../repositories/PatientRepository.js";
+import type { AddendumService } from "../services/AddendumService.js"
+import type { AttachmentService } from "../services/AttachmentService.js";
+import { registerAttachmentRoutes } from "./routes/attachments.js";
+import { registerAddendumRoutes } from "./routes/addenda.js"
 import type { AccountService } from "../services/AccountService.js"
 import { registerAccountRoutes } from "./routes/accounts.js";
 import { config } from "../config/index.js";
@@ -23,6 +27,8 @@ export interface Repositories {
 // Services are optional "?" so tests only need charts and patients to keep working
 export interface Services {
   accounts?: AccountService;
+  addenda?: AddendumService;
+  attachments?: AttachmentService;
 }
 
 // = {} keeps existing buildapp calls working (services optional)
@@ -123,6 +129,12 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
       return repositories.charts.listChartsByPatientId(request.params.id);
     }
   );
+  if(services.addenda) {
+    registerAddendumRoutes(app, services.addenda);
+  }
+  if (services.attachments) {
+    registerAttachmentRoutes(app, services.attachments);
+  }
   if(services.accounts){
     registerAccountRoutes(app, services.accounts);
   }
