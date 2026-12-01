@@ -104,6 +104,37 @@ describe('navigation menus', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#preferences')
     expect(screen.getByRole('button', { name: 'Logout' })).toBeDisabled()
   })
+
+  it('shows a nonfunctional login preview and returns to the previous view', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'New chart' }))
+    await user.click(screen.getByRole('button', { name: 'Open account menu' }))
+    const requestCountBeforeLoginPreview = fetchMock.mock.calls.length
+    await user.click(screen.getByRole('button', { name: 'Login preview' }))
+
+    expect(screen.getByRole('heading', { name: 'Login' })).toBeInTheDocument()
+    expect(screen.getByText('Language')).toBeInTheDocument()
+    expect(screen.getByText('Español / English')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(requestCountBeforeLoginPreview)
+
+    const languageSwitch = screen.getByRole('switch', { name: 'English / Español' })
+    await user.click(languageSwitch)
+    expect(screen.getByLabelText('Nombre de usuario')).toBeInTheDocument()
+    await user.click(languageSwitch)
+
+    await user.type(screen.getByRole('textbox', { name: 'Username' }), 'demo')
+    await user.type(screen.getByLabelText('Password'), 'not-a-real-password')
+    const requestCountBeforeSubmit = fetchMock.mock.calls.length
+    await user.click(screen.getByRole('button', { name: 'Sign In' }))
+
+    expect(screen.getByRole('status')).toHaveTextContent('no sign-in request was sent')
+    expect(fetchMock).toHaveBeenCalledTimes(requestCountBeforeSubmit)
+
+    await user.click(screen.getByRole('button', { name: 'Back to chart app' }))
+    expect(screen.getByRole('button', { name: 'New chart' })).toHaveAttribute('aria-pressed', 'true')
+  })
 })
 
 const detail = {

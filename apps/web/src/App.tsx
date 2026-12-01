@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Box, Button, CardActionArea, Paper, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { ChartDetailDialog } from './chartForm/ChartDetailDialog'
 import { ChartFormPage } from './chartForm/ChartFormPage'
+import LoginPage from './LoginPage'
 import ThemeBridge from './theme/ThemeBridge'
 import './App.css'
 
@@ -17,7 +18,7 @@ type Language = 'en' | 'es'
 type Lookup = 'patients' | 'charts'
 type Theme = 'system' | 'light' | 'dark'
 type MenuState = 'closed' | 'open' | 'closing'
-type View = 'lookup' | 'chart'
+type View = 'lookup' | 'chart' | 'login'
 
 const THEME_KEY = 'rescate:theme'
 
@@ -70,6 +71,7 @@ const copy = {
     insights: 'Insights',
     settings: 'Settings',
     userName: 'User Name',
+    loginPreview: 'Login preview',
     logout: 'Logout',
     unavailable: 'This page or action has not been implemented yet.',
     openHint: 'Click a chart to see all of its details.',
@@ -105,6 +107,7 @@ const copy = {
     insights: 'Estadísticas',
     settings: 'Configuración',
     userName: 'Nombre de usuario',
+    loginPreview: 'Vista previa de inicio',
     logout: 'Cerrar sesión',
     unavailable: 'Esta página o acción todavía no está disponible.',
     openHint: 'Haga clic en un expediente para ver todos sus detalles.',
@@ -245,7 +248,14 @@ function App() {
     }
   }, [])
   const [view, setView] = useState<View>('lookup')
+  const [previousView, setPreviousView] = useState<'lookup' | 'chart'>('lookup')
   const [openChartId, setOpenChartId] = useState<number | null>(null)
+
+  const openLoginPreview = () => {
+    if (view !== 'login') setPreviousView(view)
+    setView('login')
+    setAccountMenuState('closing')
+  }
 
   useEffect(() => {
     const root = document.documentElement
@@ -373,7 +383,8 @@ function App() {
 
   return (
     <ThemeBridge>
-    <div className="app-shell">
+      <div className="app-shell">
+      {view !== 'login' && (
       <Box component="header" className="topbar" sx={{ bgcolor: 'action.selected', color: 'text.primary' }}>
         <div className="navigation-menu" ref={navigationRef}>
           <button
@@ -459,6 +470,9 @@ function App() {
             >
               {/* TODO: Replace the placeholder with the signed-in user's name when authentication exists. */}
               <span className="dropdown-user-name">{text.userName}</span>
+              <button type="button" className="dropdown-link" onClick={openLoginPreview}>
+                {text.loginPreview}
+              </button>
               <a className="dropdown-link" href="#preferences" onClick={() => setAccountMenuState('closing')}>
                 {text.settings}
               </a>
@@ -470,6 +484,14 @@ function App() {
           )}
         </div>
       </Box>
+      )}
+      {view === 'login' ? (
+        <LoginPage
+          language={language}
+          onLanguageChange={() => setLanguage(language === 'en' ? 'es' : 'en')}
+          onBackToApp={() => setView(previousView)}
+        />
+      ) : (
       <Box
         component="main"
         sx={{ width: 'min(100% - 2rem, 920px)', mx: 'auto', py: { xs: 3, sm: 'clamp(1.5rem, 8vw, 5rem)' } }}
@@ -612,7 +634,8 @@ function App() {
           </>
         )}
       </Box>
-    </div>
+      )}
+      </div>
     </ThemeBridge>
   )
 }
