@@ -2,10 +2,10 @@
 // Start date: 2026-11-30
 // Last updated: 2026-11-30
 // P5: MVP
-// Purpose: the text of the account setup page, in English and Spanish
+// Purpose: the text of the account setup and account invite page, in English and Spanish
 // Error codes from the API are turned into messages here
 
-
+//For setup links
 export type Language = 'en' | 'es'
 
 export interface SetupCopy {
@@ -81,6 +81,77 @@ export const copy: Record<Language, SetupCopy> = {
       weak_password: 'La contraseña debe tener al menos 12 caracteres.',
       nameRequired: 'Por favor, ingrese su nombre completo.',
       passwordsDontMatch: 'Las contraseñas no coinciden.',
+      network_error: 'No se pudo conectar con el servidor. Por favor, revise su conexión e inténtelo de nuevo.',
+      unknown: 'Algo salió mal. Por favor, inténtelo de nuevo.',
+    },
+  },
+}
+
+export type Role = 'admin' | 'provider' | 'board' | 'trainee'
+
+export interface InviteCopy {
+  title: string
+  intro: string
+  email: string
+  role: string
+  roles: Record<Role, string>
+  emailLanguage: string
+  emailLanguageHelp: string
+  english: string
+  spanish: string
+  submit: string
+  submitting: string
+  sent: (email: string) => string
+  resent: (email: string) => string
+  language: string
+  errors: {
+    invalid_email: string
+    email_taken: string
+    network_error: string
+    unknown: string
+  }
+}
+//For invite links
+export const inviteCopy: Record<Language, InviteCopy> = {
+  en: {
+    title: 'Invite a user',
+    intro: 'The user will get an email with a link to set up their account. The link works for 24 hours.',
+    email: 'Email',
+    role: 'Role',
+    roles: { admin: 'Admin', provider: 'Provider', board: 'Board member', trainee: 'Trainee' },
+    emailLanguage: 'Email language',
+    emailLanguageHelp: 'The language of the invite email.',
+    english: 'English',
+    spanish: 'Spanish',
+    submit: 'Send invite',
+    submitting: 'Sending...',
+    sent: (email) => `Invite sent to ${email}.`,
+    resent: (email) => `${email} was already invited but never finished setup. A new link was sent.`,
+    language: 'Language',
+    errors: {
+      invalid_email: 'Please enter a valid email address.',
+      email_taken: 'This email already has an account.',
+      network_error: 'The server could not be reached. Please check your connection and try again.',
+      unknown: 'Something went wrong. Please try again.',
+    },
+  },
+  es: {
+    title: 'Invitar a un usuario',
+    intro: 'El usuario recibirá un correo con un enlace para configurar su cuenta. El enlace es válido por 24 horas.',    email: 'Correo electrónico',
+    role: 'Rol',
+    roles: { admin: 'Administrador', provider: 'Proveedor', board: 'Miembro de la junta', trainee: 'Aprendiz' },
+    emailLanguage: 'Idioma del correo',
+    emailLanguageHelp: 'El idioma del correo de invitación.',
+    english: 'Inglés',
+    spanish: 'Español',
+    submit: 'Enviar invitación',
+    submitting: 'Enviando...',
+    sent: (email) => `Invitación enviada a ${email}.`,
+    resent: (email) => `${email} ya fue invitado pero no terminó la configuración. Se envió un nuevo enlace.`,
+    language: 'Idioma',
+    errors: {
+      invalid_email: 'Por favor, ingrese un correo electrónico válido.',
+      email_taken: 'Este correo ya tiene una cuenta.',
       network_error: 'No se pudo conectar con el servidor. Por favor, revise su conexión e inténtelo de nuevo.',
       unknown: 'Algo salió mal. Por favor, inténtelo de nuevo.',
     },

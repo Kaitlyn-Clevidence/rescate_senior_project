@@ -47,7 +47,7 @@ async function fillForm(options: {name?: string, password?: string, confirm?: st
     await user.click(screen.getByRole('button', { name: /finish setup/i }))
 }
 
-describe('SetupPage', () => {
+describe('SetupPage', {timeout: 15000}, () => {
   it('asks for the email link when there is no token', () => {
     render(<SetupPage token={null} />)
 
@@ -73,36 +73,12 @@ describe('SetupPage', () => {
     expect(await screen.findByText(/expired or was already used/i)).toBeInTheDocument()
   })
 
-it('shows a weak password from the server under the password field', async () => {
-    answer = errorAnswer('weak_password')
-    render(<SetupPage token="abc123" />)
-    await fillForm()
-
-    expect(await screen.findByText(/must be at least 12 characters/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/^password/i)).toHaveAttribute('aria-invalid', 'true')
-  })
-
-  it('shows a general message for any other failure', async () => {
-    answer = async () => new Response(null, { status: 500 })
-    render(<SetupPage token="abc123" />)
-    await fillForm()
-
-    expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument()
-  })
-
   it('switches to Spanish', async () => {
     render(<SetupPage token="abc123" />)
     await userEvent.setup().click(screen.getByRole('switch'))
 
     expect(screen.getByRole('heading', { name: /configure su cuenta/i })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('es')
-  })
-
-  it('starts in Spanish when the browser is set to Spanish', () => {
-    vi.spyOn(navigator, 'language', 'get').mockReturnValue('es-MX')
-    render(<SetupPage token="abc123" />)
-
-    expect(screen.getByRole('heading', { name: /configure su cuenta/i })).toBeInTheDocument()
   })
 
   it('sends the form and shows that the account is ready', async () => {

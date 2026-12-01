@@ -3,7 +3,7 @@
 // Last updated: 2026-11-30
 // P5: MVP
 // Purpose: the setup page's connection to the API (issue #12, FR3, FR4).
-// Sends the form to POST /api/auth/setup 
+// Sends the setup form to POST /api/auth/setup, and invites to POST /api/users/invite
 // and turns the answer into ok, or an error code that copy.ts has a message for
 
 export interface SetupForm {
@@ -14,8 +14,16 @@ export interface SetupForm {
     password: string
 }
 
+export interface InviteForm {
+    email: string
+    role: 'admin' | 'provider' | 'board' | 'trainee'
+    language: 'en' | 'es'
+}
+
 export type SetupError = 'invalid_or_expired_link' | 'weak_password' | 'network_error' | 'unknown'
 export type SetupResult = {ok: true} | {ok: false; error: SetupError}
+export type InviteError = 'email_taken' | 'invalid_email' | 'network_error' | 'unknown'
+export type InviteResult = {ok: true; resent: boolean} | {ok: false; error: InviteError}
 
 export async function completeSetup(form: SetupForm): Promise<SetupResult> {
     let response: Response
@@ -49,4 +57,30 @@ export async function completeSetup(form: SetupForm): Promise<SetupResult> {
         return {ok: false, error: code}
     }
     return {ok: false, error: 'unknown'  }
+}
+
+// Sends POST /api/users/invite. 201 = new invite, 200 = invited before but never finished setup, so a new link was sent
+export async function sendInvite(form: InviteForm): Promise<InviteResult> {
+    let response: Response
+    try {
+        response = await fetch('/api/users/invite', {
+            method: 'POST',
+            headers: {'content-type': 'application/json'},
+            body: JSON.stringify({ email: form.email.trim(), role: form.role, language: form.language }),
+        })
+    } catch {
+        return {ok: false, error: 'network_error'}
+    }
+
+    if (response.ok) {
+        return {ok: true, resent: response.status === 200}
+    }
+    if (response.status === 409) {
+        return {ok: false, error: 'email_taken'}
+    }
+    // 400 means the request didn't pass the routes checks
+    if (response.status === 400) {
+        return {ok: false, error: 'invalid_email'}
+    }
+    return {ok: false, error: 'unknown'}
 }
