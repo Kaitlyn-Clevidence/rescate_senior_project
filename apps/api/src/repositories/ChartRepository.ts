@@ -37,7 +37,7 @@ export interface ChartRepository {
   // A whole saved chart, put back together from every table it was written to.
   findById(chartId: number): Promise<ChartDetail | undefined>;
   findByUuid(chartUuid: string): Promise<ChartDetail | undefined>;
-    findNatureOfCallByDateRange(range: DateRange): Promise<ChartNatureOfCallRecord[]>;
+  findNatureOfCallByDateRange(range: DateRange): Promise<ChartNatureOfCallRecord[]>;
   findAmbulanceRunsByDateRange(range: DateRange): Promise<AmbulanceRunRecord[]>;
   findClinicVisitsByDateRange(range: DateRange): Promise<ClinicVisitRecord[]>;
 }
