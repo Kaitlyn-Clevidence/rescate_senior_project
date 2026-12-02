@@ -10,7 +10,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { InvitePage } from './account/InvitePage'
 import { SetupPage } from './account/SetupPage'
-import {DashboardPage} from './insights/DashboardPage'
+import DashboardPage from './insights/DashboardPage'
 import ThemeBridge from './theme/ThemeBridge'
 
 // The invite email links to /setup?token=...

@@ -4,6 +4,19 @@
 // P5: MVP
 // Purpose: the dashboard page's connection to the API
 
+/**
+ * api.ts
+ * The dashboard's only connection to the backend. Components never call fetch.
+ *
+ * Expects an endpoint that wraps ReportService.getDashboard():
+ *   GET {API_BASE}/dashboard?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
+ * Both params are optional; the backend defaults to the last 7 days.
+ */
+
+// ---------------------------------------------------------------------------
+// Response types (mirror ReportService.ts)
+// ---------------------------------------------------------------------------
+
 export interface AppliedRange {
   start: string; // ISO
   end: string; // ISO, exclusive upper bound
@@ -67,13 +80,14 @@ export interface DateRangeParams {
 export type ApiErrorKind = "invalid-range" | "network" | "server";
 
 export class ApiError extends Error {
-  constructor(
-    public readonly kind: ApiErrorKind,
-    message: string,
-    public readonly status?: number,
-  ) {
+  readonly kind: ApiErrorKind;
+  readonly status?: number;
+
+  constructor(kind: ApiErrorKind, message: string, status?: number) {
     super(message);
     this.name = "ApiError";
+    this.kind = kind;
+    this.status = status;
   }
 }
 

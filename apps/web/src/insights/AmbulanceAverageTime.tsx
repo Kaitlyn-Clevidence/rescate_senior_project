@@ -4,12 +4,10 @@
 // P5: MVP
 // Purpose: Dashboard view for insights, specifically Average time for ambulance to respond to a call
 
-import { useMemo } from "react";
 import { Typography } from "@mui/material";
 import { BarChart } from "@mui/x-charts/BarChart";
 import type { AmbulanceTimesReport } from "./api";
 import { ChartCard } from "./ChartCard";
-import { fromBarChart } from "./chartExport";
 import type { Copy } from "./copy";
 
 interface Props {
@@ -22,22 +20,13 @@ interface Props {
 /** Bar chart: average minutes for each phase of an ambulance call (Ambulance table). */
 export function AmbulanceAverageTime({ data, loading, t, locale }: Props) {
   // The backend returns English phase names in a fixed order; translate by position.
-  const labels = t.ambulance.phases as string[];
+  const labels = [...t.ambulance.phases];
   const values = data?.chart.values ?? [];
-
-  const exportData = useMemo(
-    () =>
-      data
-        ? fromBarChart(t.ambulance.title, { labels, values }, t.ambulance.phaseHeader, t.ambulance.minutesHeader, data.range)
-        : null,
-    [data, labels, values, t],
-  );
 
   return (
     <ChartCard
       title={t.ambulance.title}
       description={t.ambulance.description}
-      exportData={exportData}
       loading={loading}
       isEmpty={!data || data.totalRuns === 0}
       t={t}

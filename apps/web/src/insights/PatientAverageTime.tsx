@@ -4,12 +4,10 @@
 // P5: MVP
 // Purpose: Dashboard view for insights, specifically the average time a patient spends from check in to dispatch
 
-import { useMemo } from "react";
 import { Typography } from "@mui/material";
 import { LineChart } from "@mui/x-charts/LineChart";
 import type { ProviderTimeReport } from "./api";
 import { ChartCard } from "./ChartCard";
-import { fromLinePoints } from "./chartExport";
 import type { Copy } from "./copy";
 
 interface Props {
@@ -23,17 +21,10 @@ interface Props {
 export function PatientAverageTime({ data, loading, t, locale }: Props) {
   const points = data?.chart.points ?? [];
 
-  const exportData = useMemo(() => {
-    if (!data) return null;
-    const base = fromLinePoints(t.providerTime.title, data.chart.points, data.range);
-    return { ...base, columns: [t.providerTime.dateHeader, t.providerTime.averageHeader, t.providerTime.visitsHeader] };
-  }, [data, t]);
-
   return (
     <ChartCard
       title={t.providerTime.title}
       description={t.providerTime.description}
-      exportData={exportData}
       loading={loading}
       isEmpty={!data || data.completedVisits === 0}
       t={t}

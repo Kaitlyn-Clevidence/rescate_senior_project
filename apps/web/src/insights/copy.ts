@@ -7,7 +7,7 @@
 export type Language = "en" | "es";
 
 export const LANGUAGES: Language[] = ["en", "es"];
-// export const DEFAULT_LANGUAGE: Language = "en";
+export const DEFAULT_LANGUAGE: Language = "en";
 
 export interface Copy {
   title: string;
@@ -19,10 +19,10 @@ export interface Copy {
   common: {
     loading: string;
     noData: string;
-    exportCsv: string;
-    exportPdf: string;
-    exporting: string;
-    exportFailed: string;
+    // exportCsv: string;
+    // exportPdf: string;
+    // exporting: string;
+    // exportFailed: string;
     retry: string;
   };
   errors: {
@@ -75,10 +75,10 @@ const en: Copy = {
   common: {
     loading: "Loading…",
     noData: "No data for this date range.",
-    exportCsv: "CSV",
-    exportPdf: "PDF",
-    exporting: "Exporting…",
-    exportFailed: "Export failed. Please try again.",
+    // exportCsv: "CSV",
+    // exportPdf: "PDF",
+    // exporting: "Exporting…",
+    // exportFailed: "Export failed. Please try again.",
     retry: "Retry",
   },
   errors: {
@@ -134,10 +134,10 @@ const es: Copy = {
   common: {
     loading: "Cargando…",
     noData: "No hay datos para este rango de fechas.",
-    exportCsv: "CSV",
-    exportPdf: "PDF",
-    exporting: "Exportando…",
-    exportFailed: "Error al exportar. Inténtelo de nuevo.",
+    // exportCsv: "CSV",
+    // exportPdf: "PDF",
+    // exporting: "Exportando…",
+    // exportFailed: "Error al exportar. Inténtelo de nuevo.",
     retry: "Reintentar",
   },
   errors: {
