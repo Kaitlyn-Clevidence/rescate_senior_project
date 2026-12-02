@@ -12,7 +12,7 @@ import {
   type ChartNatureOfCallRecord,
   type ClinicVisitRecord,
   type DateRange,
-} from "./ReportService";
+} from "../src/services/ReportService.js"
 
 // "Now" is fixed so the default range is predictable: Sat 2026-11-28, noon UTC.
 const NOW = new Date("2026-11-28T12:00:00Z");
