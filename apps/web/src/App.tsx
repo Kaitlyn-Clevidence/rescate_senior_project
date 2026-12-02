@@ -10,11 +10,13 @@ import { Alert, Box, Button, CardActionArea, Paper, Stack, Switch, TextField, To
 import { ChartDetailDialog } from './chartForm/ChartDetailDialog'
 import { ChartFormPage } from './chartForm/ChartFormPage'
 import ThemeBridge from './theme/ThemeBridge'
+import './App.css'
 
 type Record_ = Record<string, unknown>
 type Language = 'en' | 'es'
 type Lookup = 'patients' | 'charts'
 type Theme = 'system' | 'light' | 'dark'
+type MenuState = 'closed' | 'open' | 'closing'
 type View = 'lookup' | 'chart'
 
 const THEME_KEY = 'rescate:theme'
@@ -61,6 +63,15 @@ const copy = {
     notFound: 'No record found with that number',
     chartsHeading: 'Charts',
     noCharts: 'This patient has no charts yet.',
+    openNavigation: 'Open navigation menu',
+    openAccount: 'Open account menu',
+    newChart: 'New Chart',
+    viewCharts: 'View Charts',
+    insights: 'Insights',
+    settings: 'Settings',
+    userName: 'User Name',
+    logout: 'Logout',
+    unavailable: 'This page or action has not been implemented yet.',
     openHint: 'Click a chart to see all of its details.',
     seeDetails: 'See details',
     openChart: 'Open chart',
@@ -87,6 +98,15 @@ const copy = {
     notFound: 'No se encontró ningún registro con ese número',
     chartsHeading: 'Expedientes',
     noCharts: 'Este paciente aún no tiene expedientes.',
+    openNavigation: 'Abrir menú de navegación',
+    openAccount: 'Abrir menú de cuenta',
+    newChart: 'Nuevo expediente',
+    viewCharts: 'Ver expedientes',
+    insights: 'Estadísticas',
+    settings: 'Configuración',
+    userName: 'Nombre de usuario',
+    logout: 'Cerrar sesión',
+    unavailable: 'Esta página o acción todavía no está disponible.',
     openHint: 'Haga clic en un expediente para ver todos sus detalles.',
     seeDetails: 'Ver detalles',
     openChart: 'Abrir expediente',
@@ -195,6 +215,35 @@ function App() {
   )
   const text = copy[language]
   const [theme, setTheme] = useState<Theme>(readTheme)
+  const [navigationMenuState, setNavigationMenuState] = useState<MenuState>('closed')
+  const [accountMenuState, setAccountMenuState] = useState<MenuState>('closed')
+  const navigationRef = useRef<HTMLDivElement | null>(null)
+  const accountRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const closeMenus = (event: PointerEvent) => {
+      if (!(event.target instanceof Node)) return
+      if (!navigationRef.current?.contains(event.target)) {
+        setNavigationMenuState((state) => state === 'closed' ? state : 'closing')
+      }
+      if (!accountRef.current?.contains(event.target)) {
+        setAccountMenuState((state) => state === 'closed' ? state : 'closing')
+      }
+    }
+    const closeMenusOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setNavigationMenuState((state) => state === 'closed' ? state : 'closing')
+        setAccountMenuState((state) => state === 'closed' ? state : 'closing')
+      }
+    }
+
+    document.addEventListener('pointerdown', closeMenus)
+    document.addEventListener('keydown', closeMenusOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeMenus)
+      document.removeEventListener('keydown', closeMenusOnEscape)
+    }
+  }, [])
   const [view, setView] = useState<View>('lookup')
   const [openChartId, setOpenChartId] = useState<number | null>(null)
 
@@ -324,13 +373,111 @@ function App() {
 
   return (
     <ThemeBridge>
+    <div className="app-shell">
+      <Box component="header" className="topbar" sx={{ bgcolor: 'action.selected', color: 'text.primary' }}>
+        <div className="navigation-menu" ref={navigationRef}>
+          <button
+            type="button"
+            className="menu-trigger"
+            aria-label={text.openNavigation}
+            aria-expanded={navigationMenuState === 'open'}
+            aria-controls="navigation-dropdown"
+            onClick={() => {
+              setNavigationMenuState((state) => state === 'open' ? 'closing' : 'open')
+              setAccountMenuState((state) => state === 'closed' ? state : 'closing')
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          {navigationMenuState !== 'closed' && (
+            <Box
+              component="nav"
+              id="navigation-dropdown"
+              className="dropdown-menu"
+              aria-label={text.openNavigation}
+              aria-hidden={navigationMenuState === 'closing'}
+              data-state={navigationMenuState}
+              sx={{ bgcolor: 'background.paper', color: 'text.primary', borderColor: 'primary.main' }}
+              onAnimationEnd={() =>
+                setNavigationMenuState((state) => state === 'closing' ? 'closed' : state)
+              }
+            >
+              <button type="button" className="dropdown-link" onClick={() => {
+                setView('chart')
+                setNavigationMenuState('closing')
+              }}>
+                {text.newChart}
+              </button>
+              <button type="button" className="dropdown-link" onClick={() => {
+                setView('lookup')
+                setNavigationMenuState('closing')
+              }}>
+                {text.viewCharts}
+              </button>
+              <a className="dropdown-link" href="#preferences" onClick={() => setNavigationMenuState('closing')}>
+                {text.settings}
+              </a>
+              {/* TODO: Link to the insights page when the new web app adds that route. */}
+              <button type="button" className="dropdown-link dropdown-placeholder" disabled title={text.unavailable}>
+                {text.insights}
+              </button>
+            </Box>
+          )}
+        </div>
+        <span className="brand-mark" aria-hidden="true">R</span>
+        <span className="brand-name">Rescate de San Carlos</span>
+        <div className="topbar-spacer" />
+        <div className="account-menu" ref={accountRef}>
+          <button
+            type="button"
+            className="account-trigger"
+            aria-label={text.openAccount}
+            aria-expanded={accountMenuState === 'open'}
+            aria-controls="account-dropdown"
+            onClick={() => {
+              setAccountMenuState((state) => state === 'open' ? 'closing' : 'open')
+              setNavigationMenuState((state) => state === 'closed' ? state : 'closing')
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21v-2a8 8 0 0 1 16 0v2z" />
+            </svg>
+          </button>
+          {accountMenuState !== 'closed' && (
+            <Box
+              id="account-dropdown"
+              className="dropdown-menu account-dropdown"
+              aria-hidden={accountMenuState === 'closing'}
+              data-state={accountMenuState}
+              sx={{ bgcolor: 'background.paper', color: 'text.primary', borderColor: 'primary.main' }}
+              onAnimationEnd={() =>
+                setAccountMenuState((state) => state === 'closing' ? 'closed' : state)
+              }
+            >
+              {/* TODO: Replace the placeholder with the signed-in user's name when authentication exists. */}
+              <span className="dropdown-user-name">{text.userName}</span>
+              <a className="dropdown-link" href="#preferences" onClick={() => setAccountMenuState('closing')}>
+                {text.settings}
+              </a>
+              {/* TODO: Connect logout after authentication is implemented in the new web app. */}
+              <button type="button" className="dropdown-placeholder" disabled title={text.unavailable}>
+                {text.logout}
+              </button>
+            </Box>
+          )}
+        </div>
+      </Box>
       <Box
         component="main"
         sx={{ width: 'min(100% - 2rem, 920px)', mx: 'auto', py: { xs: 3, sm: 'clamp(1.5rem, 8vw, 5rem)' } }}
       >
         <Stack
           component="nav"
-          aria-label="Language"
+          id="preferences"
+          aria-label="Language and theme settings"
           direction="row"
           sx={{ justifyContent: 'flex-end', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: { xs: 4, sm: 6 } }}
         >
@@ -415,6 +562,7 @@ function App() {
             </Stack>
 
             <Paper
+              id="chart-results"
               component="section"
               variant="outlined"
               aria-busy={isLoading}
@@ -464,6 +612,7 @@ function App() {
           </>
         )}
       </Box>
+    </div>
     </ThemeBridge>
   )
 }
