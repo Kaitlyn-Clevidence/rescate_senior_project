@@ -53,6 +53,7 @@ const copy = {
     saved: 'Chart saved on this device. It will be discarded after 30 minutes away.',
     english: 'English',
     spanish: 'Español',
+    preferences: 'Language and theme settings',
     themeLabel: 'Theme',
     themeSystem: 'Auto',
     themeLight: 'Light',
@@ -89,6 +90,7 @@ const copy = {
     saved: 'Expediente guardado en este dispositivo. Se eliminará después de 30 minutos de ausencia.',
     english: 'English',
     spanish: 'Español',
+    preferences: 'Configuración de idioma y tema',
     themeLabel: 'Tema',
     themeSystem: 'Auto',
     themeLight: 'Claro',
@@ -247,9 +249,10 @@ function App() {
       document.removeEventListener('keydown', closeMenusOnEscape)
     }
   }, [])
-  const [view, setView] = useState<View>('lookup')
-  const [previousView, setPreviousView] = useState<'lookup' | 'chart'>('lookup')
+  const [view, setView] = useState<View>('chart')
+  const [previousView, setPreviousView] = useState<'lookup' | 'chart'>('chart')
   const [openChartId, setOpenChartId] = useState<number | null>(null)
+  const pageTitle = view === 'chart' ? text.newChart : text.chart
 
   const openLoginPreview = () => {
     if (view !== 'login') setPreviousView(view)
@@ -272,8 +275,8 @@ function App() {
 
   useEffect(() => {
     document.documentElement.lang = language
-    document.title = text.chart
-  }, [language, text.chart])
+    document.title = pageTitle
+  }, [language, pageTitle])
 
   const scheduleCacheExpiry = useCallback((savedAt: number) => {
     if (cacheTimer.current) clearTimeout(cacheTimer.current)
@@ -427,19 +430,55 @@ function App() {
               }}>
                 {text.viewCharts}
               </button>
-              <a className="dropdown-link" href="#preferences" onClick={() => setNavigationMenuState('closing')}>
-                {text.settings}
-              </a>
               {/* TODO: Link to the insights page when the new web app adds that route. */}
               <button type="button" className="dropdown-link dropdown-placeholder" disabled title={text.unavailable}>
                 {text.insights}
               </button>
+              <a className="dropdown-link" href="#preferences" onClick={() => setNavigationMenuState('closing')}>
+                {text.settings}
+              </a>
             </Box>
           )}
         </div>
         <span className="brand-mark" aria-hidden="true">R</span>
         <span className="brand-name">Rescate de San Carlos</span>
         <div className="topbar-spacer" />
+        <Stack
+          component="nav"
+          id="preferences"
+          className="topbar-preferences"
+          aria-label={text.preferences}
+          direction="row"
+          sx={{ alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}
+        >
+          <Stack direction="row" sx={{ alignItems: 'center' }}>
+            <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>EN</Typography>
+            <Switch
+              checked={language === 'es'}
+              onChange={() => setLanguage(language === 'en' ? 'es' : 'en')}
+              slotProps={{
+                input: {
+                  'aria-label': `${text.english} / ${text.spanish}`,
+                  'aria-checked': language === 'es',
+                },
+              }}
+            />
+            <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>ES</Typography>
+          </Stack>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={theme}
+            onChange={(_, next: Theme | null) => next && setTheme(next)}
+            aria-label={text.themeLabel}
+          >
+            {(['system', 'light', 'dark'] as const).map((option) => (
+              <ToggleButton key={option} value={option} sx={{ minHeight: 36, px: 1.5 }}>
+                {option === 'system' ? text.themeSystem : option === 'light' ? text.themeLight : text.themeDark}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+        </Stack>
         <div className="account-menu" ref={accountRef}>
           <button
             type="button"
@@ -496,52 +535,16 @@ function App() {
         component="main"
         sx={{ width: 'min(100% - 2rem, 920px)', mx: 'auto', py: { xs: 3, sm: 'clamp(1.5rem, 8vw, 5rem)' } }}
       >
-        <Stack
-          component="nav"
-          id="preferences"
-          aria-label="Language and theme settings"
-          direction="row"
-          sx={{ justifyContent: 'flex-end', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: { xs: 4, sm: 6 } }}
-        >
-          <Stack direction="row" sx={{ alignItems: 'center' }}>
-            <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>EN</Typography>
-            <Switch
-              checked={language === 'es'}
-              onChange={() => setLanguage(language === 'en' ? 'es' : 'en')}
-              slotProps={{
-                input: {
-                  'aria-label': `${text.english} / ${text.spanish}`,
-                  'aria-checked': language === 'es',
-                },
-              }}
-            />
-            <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>ES</Typography>
-          </Stack>
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            value={theme}
-            onChange={(_, next: Theme | null) => next && setTheme(next)}
-            aria-label={text.themeLabel}
-          >
-            {(['system', 'light', 'dark'] as const).map((option) => (
-              <ToggleButton key={option} value={option} sx={{ minHeight: 36, px: 1.5 }}>
-                {option === 'system' ? text.themeSystem : option === 'light' ? text.themeLight : text.themeDark}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-        </Stack>
-
         <Box component="header" sx={{ mb: 4 }}>
           <Typography variant="overline" component="p" color="primary" sx={{ fontWeight: 700, letterSpacing: '0.12em', m: 0, mb: 1 }}>
             Rescate de San Carlos
           </Typography>
           <Typography variant="h2" component="h1" sx={{ fontWeight: 800, fontSize: 'clamp(2.5rem, 7vw, 4.5rem)', lineHeight: 1 }}>
-            {text.chart}
+            {view === 'chart' ? text.newChart : text.chart}
           </Typography>
         </Box>
 
-        <ToggleButtonGroup
+        {/* <ToggleButtonGroup
           exclusive
           size="small"
           value={view}
@@ -551,7 +554,7 @@ function App() {
         >
           <ToggleButton value="lookup">{language === 'es' ? 'Buscar' : 'Look up'}</ToggleButton>
           <ToggleButton value="chart">{language === 'es' ? 'Nuevo expediente' : 'New chart'}</ToggleButton>
-        </ToggleButtonGroup>
+        </ToggleButtonGroup> */}
 
         <ChartDetailDialog chartId={openChartId} language={language} onClose={() => setOpenChartId(null)} />
 

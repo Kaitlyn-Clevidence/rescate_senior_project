@@ -68,6 +68,10 @@
   flex: 1;
 }
 
+.topbar-preferences {
+  flex: 0 1 auto;
+}
+
 .dropdown-menu {
   position: absolute;
   top: calc(100% + 0.5rem);
@@ -168,9 +172,11 @@
 
 @media (max-width: 520px) {
   .topbar {
+    flex-wrap: wrap;
     gap: 0.6rem;
     min-height: 4.25rem;
     padding-inline: 0.75rem;
+    padding-block: 0.4rem;
   }
 
   .brand-mark {
@@ -189,6 +195,19 @@
 
   .topbar-spacer {
     display: none;
+  }
+
+  .account-menu {
+    order: 4;
+  }
+
+  .topbar-preferences {
+    order: 5;
+    flex: 1 0 100%;
+    min-width: 0;
+    max-width: 100%;
+    justify-content: flex-end;
+    padding-bottom: 0.25rem;
   }
 }
 
@@ -356,11 +375,14 @@
 
 @media (max-width: 520px) {
   .login-topbar {
+    flex-wrap: wrap;
     min-height: 4.5rem;
-    padding-inline: 0.5rem;
+    row-gap: 0.25rem;
+    padding: 0.4rem 0.5rem;
   }
 
   .login-brand {
+    flex: 1 0 100%;
     gap: 0.25rem;
     font-size: 0.65rem;
   }
@@ -372,6 +394,11 @@
 
   .login-language-control {
     gap: 0.2rem;
+  }
+
+  .login-header-actions {
+    flex: 1 0 100%;
+    justify-content: flex-end;
   }
 
   .login-content {

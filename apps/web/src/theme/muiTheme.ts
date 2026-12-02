@@ -58,7 +58,7 @@ export function createAppTheme(mode: 'light' | 'dark'): Theme {
       MuiCssBaseline: {
         styleOverrides: {
           html: { colorScheme: mode },
-          body: { backgroundColor: r.bg, minWidth: 320, minHeight: '100vh', margin: 0 },
+          body: { backgroundColor: r.bg, minHeight: '100vh', margin: 0 },
         },
       },
     },
