@@ -6,10 +6,12 @@
 
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import cookie from "@fastify/cookie";
 
 import type { ChartRepository } from "../repositories/ChartRepository.js";
 import type { PatientRepository } from "../repositories/PatientRepository.js";
 import type { AddendumService } from "../services/AddendumService.js"
+import type { AuthService } from "../services/AuthService.js";
 import type { AttachmentService } from "../services/AttachmentService.js";
 import { registerAttachmentRoutes } from "./routes/attachments.js";
 import { registerAddendumRoutes } from "./routes/addenda.js"
@@ -17,6 +19,8 @@ import type { AccountService } from "../services/AccountService.js"
 import { registerAccountRoutes } from "./routes/accounts.js";
 import { config } from "../config/index.js";
 import { registerChartFormRoutes, type ChartFormRouteDeps } from "./routes/chartForm.js";
+import { registerAuthRoutes } from "./routes/auth.js";
+import { registerGuard } from "./guard.js";
 
 
 export interface Repositories {
@@ -29,6 +33,7 @@ export interface Services {
   accounts?: AccountService;
   addenda?: AddendumService;
   attachments?: AttachmentService;
+  auth?: AuthService;
 }
 
 // = {} keeps existing buildapp calls working (services optional)
@@ -41,10 +46,15 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
 
   app.register(cors, {
     origin: config.corsOrigin,
+    credentials: true,
   });
+  app.register(cookie);
+  if (services.auth) {
+    registerGuard(app, services.auth, { allowedOrigin: config.corsOrigin });
+  }
 
   // List all charts
-  app.get("/charts", async () => {
+  app.get("/charts", { config: { permission: "chart.view" } }, async () => {
     return repositories.charts.listCharts();
   });
 
@@ -52,6 +62,7 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
   app.get<{ Params: { id: number } }>(
     "/charts/:id",
     {
+      config: { permission: "chart.view" },
       schema: {
         params: {
           type: "object",
@@ -84,6 +95,7 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
   app.get<{ Params: { id: number } }>(
     "/patients/:id",
     {
+      config: { permission: "chart.view" },
       schema: {
         params: {
           type: "object",
@@ -109,6 +121,7 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
   app.get<{ Params: { id: number } }>(
     "/patients/:id/charts",
     {
+      config: { permission: "chart.view" },
       schema: {
         params: {
           type: "object",
@@ -137,6 +150,9 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
   }
   if(services.accounts){
     registerAccountRoutes(app, services.accounts);
+  }
+  if (services.auth) {
+    registerAuthRoutes(app, services.auth, { secureCookie: config.cookieSecure });
   }
   if (formRoutes) registerChartFormRoutes(app, formRoutes);
 

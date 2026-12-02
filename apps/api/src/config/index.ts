@@ -36,8 +36,4 @@ export const config = {
     absoluteHours: Number(process.env.SESSION_ABSOLUTE_HOURS || 12),
   },
   cookieSecure: process.env.NODE_ENV === 'production',
-  // DEMO ONLY. Until real login exists, saving a chart needs to know who is
-  // saving it. With DEMO_MODE=true the API accepts an "X-Demo-User" header (a
-  // user id) as that identity, with no password.
-  demoMode: process.env.DEMO_MODE === 'true',
 };

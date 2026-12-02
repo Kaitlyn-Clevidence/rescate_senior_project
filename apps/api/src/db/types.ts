@@ -354,7 +354,7 @@ export interface UsersTable {
   created_at: Generated<Date>;
   password_set_at: Date | null;
   last_login_at: Date | null;
-  failed_login_attempts: number | null;
+  failed_login_attempts: Generated<number>;
   locked_until: Date | null;
 }
 
