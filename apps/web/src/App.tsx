@@ -6,34 +6,27 @@
 // handles the UI and fetches data from the API
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Box, Button, CardActionArea, CircularProgress, Paper, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Alert, Box, Button, CardActionArea, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material'
 import { ChartDetailDialog } from './chartForm/ChartDetailDialog'
 import { ChartFormPage } from './chartForm/ChartFormPage'
-import { fetchSession, login, logout, type Permission, type Session } from './auth/api'
+import { fetchSession, login, logout, type Session } from './auth/api'
 import { CHART_CACHE_KEY, clearLocalData } from './auth/localData'
 import { dropDraftOfOtherUser } from './chartForm/draft'
 import { onUnauthorized, reportUnauthorized } from './auth/unauthorized'
 import LoginPage from './LoginPage'
 import ThemeBridge from './theme/ThemeBridge'
+import { useThemePreference, type ThemePreference } from './theme/useThemePreference'
+import { NavBar } from './NavBar'
+import { useAppMenus } from './AppMenus'
+import { InvitePage } from './account/InvitePage'
+import { inviteCopy } from './account/copy'
 import './App.css'
 
 type Record_ = Record<string, unknown>
 type Language = 'en' | 'es'
 type Lookup = 'patients' | 'charts'
-type Theme = 'system' | 'light' | 'dark'
-type MenuState = 'closed' | 'open' | 'closing'
-type View = 'lookup' | 'chart' | 'none'
+type View = 'lookup' | 'chart' | 'invite' | 'none'
 
-const THEME_KEY = 'rescate:theme'
-
-function readTheme(): Theme {
-  try {
-    const saved = localStorage.getItem(THEME_KEY)
-    return saved === 'light' || saved === 'dark' ? saved : 'system'
-  } catch {
-    return 'system'
-  }
-}
 type CachedChart = {
   patient: Record_
   charts: Record_[]
@@ -54,13 +47,6 @@ const copy = {
     unableToLoad: 'Unable to load the patient chart',
     restored: 'Showing the saved chart while you reconnect.',
     saved: 'Chart saved on this device. It will be discarded after 30 minutes away.',
-    english: 'English',
-    spanish: 'Español',
-    preferences: 'Language and theme settings',
-    themeLabel: 'Theme',
-    themeSystem: 'Auto',
-    themeLight: 'Light',
-    themeDark: 'Dark',
     lookupBy: 'Look up by',
     patientNumber: 'Patient number',
     chartNumber: 'Chart number',
@@ -68,16 +54,8 @@ const copy = {
     notFound: 'No record found with that number',
     chartsHeading: 'Charts',
     noCharts: 'This patient has no charts yet.',
-    openNavigation: 'Open navigation menu',
-    openAccount: 'Open account menu',
     newChart: 'New Chart',
-    viewCharts: 'View Charts',
-    insights: 'Insights',
-    settings: 'Settings',
-    invite: 'Invite people',
     noAccess: 'There are no pages for your role here yet.',
-    logout: 'Logout',
-    unavailable: 'This page or action has not been implemented yet.',
     openHint: 'Click a chart to see all of its details.',
     seeDetails: 'See details',
     openChart: 'Open chart',
@@ -91,13 +69,6 @@ const copy = {
     unableToLoad: 'No se pudo cargar el expediente del paciente',
     restored: 'Se muestra el expediente guardado mientras se reconecta.',
     saved: 'Expediente guardado en este dispositivo. Se eliminará después de 30 minutos de ausencia.',
-    english: 'English',
-    spanish: 'Español',
-    preferences: 'Configuración de idioma y tema',
-    themeLabel: 'Tema',
-    themeSystem: 'Auto',
-    themeLight: 'Claro',
-    themeDark: 'Oscuro',
     lookupBy: 'Buscar por',
     patientNumber: 'Número de paciente',
     chartNumber: 'Número de expediente',
@@ -105,16 +76,8 @@ const copy = {
     notFound: 'No se encontró ningún registro con ese número',
     chartsHeading: 'Expedientes',
     noCharts: 'Este paciente aún no tiene expedientes.',
-    openNavigation: 'Abrir menú de navegación',
-    openAccount: 'Abrir menú de cuenta',
     newChart: 'Nuevo expediente',
-    viewCharts: 'Ver expedientes',
-    insights: 'Estadísticas',
-    settings: 'Configuración',
-    invite: 'Invitar personas',
     noAccess: 'Todavía no hay páginas para su rol aquí.',
-    logout: 'Cerrar sesión',
-    unavailable: 'Esta página o acción todavía no está disponible.',
     openHint: 'Haga clic en un expediente para ver todos sus detalles.',
     seeDetails: 'Ver detalles',
     openChart: 'Abrir expediente',
@@ -214,10 +177,12 @@ interface AppContentProps {
   session: Session
   language: Language
   onLanguageChange: (language: Language) => void
+  theme: ThemePreference
+  onThemeChange: (theme: ThemePreference) => void
   onLogout: () => void
 }
 
-export function AppContent({ session, language, onLanguageChange, onLogout }: AppContentProps) {
+export function AppContent({ session, language, onLanguageChange, theme, onThemeChange, onLogout }: AppContentProps) {
   const [initialCache] = useState<CachedChart | null>(readCachedChart)
   const [patient, setPatient] = useState<Record_ | null>(
     initialCache?.patient ?? null,
@@ -234,57 +199,21 @@ export function AppContent({ session, language, onLanguageChange, onLogout }: Ap
     initialCache?.lookup ?? null,
   )
   const text = copy[language]
-  const [theme, setTheme] = useState<Theme>(readTheme)
-  const [navigationMenuState, setNavigationMenuState] = useState<MenuState>('closed')
-  const [accountMenuState, setAccountMenuState] = useState<MenuState>('closed')
-  const navigationRef = useRef<HTMLDivElement | null>(null)
-  const accountRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    const closeMenus = (event: PointerEvent) => {
-      if (!(event.target instanceof Node)) return
-      if (!navigationRef.current?.contains(event.target)) {
-        setNavigationMenuState((state) => state === 'closed' ? state : 'closing')
-      }
-      if (!accountRef.current?.contains(event.target)) {
-        setAccountMenuState((state) => state === 'closed' ? state : 'closing')
-      }
-    }
-    const closeMenusOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setNavigationMenuState((state) => state === 'closed' ? state : 'closing')
-        setAccountMenuState((state) => state === 'closed' ? state : 'closing')
-      }
-    }
-
-    document.addEventListener('pointerdown', closeMenus)
-    document.addEventListener('keydown', closeMenusOnEscape)
-    return () => {
-      document.removeEventListener('pointerdown', closeMenus)
-      document.removeEventListener('keydown', closeMenusOnEscape)
-    }
-  }, [])
-  const can = (permission: Permission) => session.permissions.includes(permission)
   // Land on the first page this role may use
-  const [view, setView] = useState<View>(
-    session.permissions.includes('chart.create') ? 'chart'
-      : session.permissions.includes('chart.view') ? 'lookup' : 'none',
-  )
-  const [openChartId, setOpenChartId] = useState<number | null>(null)
-  const pageTitle = view === 'chart' ? text.newChart : view === 'none' ? 'Rescate de San Carlos' : text.chart
-
-  useEffect(() => {
-    const root = document.documentElement
-    if (theme === 'system') root.removeAttribute('data-theme')
-    else root.setAttribute('data-theme', theme)
-
-    try {
-      if (theme === 'system') localStorage.removeItem(THEME_KEY)
-      else localStorage.setItem(THEME_KEY, theme)
-    } catch {
-      // storage unavailable (private browsing); the choice won't persist
+  const [view, setView] = useState<View>(() => {
+    if (window.location.pathname === '/invite') {
+      return session.permissions.includes('user.invite') ? 'invite' : 'none'
     }
-  }, [theme])
+    const requestedView = new URLSearchParams(window.location.search).get('view')
+    if (requestedView === 'chart' && session.permissions.includes('chart.create')) return 'chart'
+    if (requestedView === 'lookup' && session.permissions.includes('chart.view')) return 'lookup'
+    return session.permissions.includes('chart.create') ? 'chart'
+      : session.permissions.includes('chart.view') ? 'lookup' : 'none'
+  })
+  const menus = useAppMenus({ session, language, onLogout, onSelectView: setView })
+  const [openChartId, setOpenChartId] = useState<number | null>(null)
+  const pageTitle = view === 'invite' ? inviteCopy[language].title
+    : view === 'chart' ? text.newChart : view === 'none' ? 'Rescate de San Carlos' : text.chart
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -400,159 +329,32 @@ export function AppContent({ session, language, onLanguageChange, onLogout }: Ap
   return (
     <ThemeBridge>
       <div className="app-shell">
-      <Box component="header" className="topbar" sx={{ bgcolor: 'action.selected', color: 'text.primary' }}>
-        <div className="navigation-menu" ref={navigationRef}>
-          <button
-            type="button"
-            className="menu-trigger"
-            aria-label={text.openNavigation}
-            aria-expanded={navigationMenuState === 'open'}
-            aria-controls="navigation-dropdown"
-            onClick={() => {
-              setNavigationMenuState((state) => state === 'open' ? 'closing' : 'open')
-              setAccountMenuState((state) => state === 'closed' ? state : 'closing')
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
-          {navigationMenuState !== 'closed' && (
-            <Box
-              component="nav"
-              id="navigation-dropdown"
-              className="dropdown-menu"
-              aria-label={text.openNavigation}
-              aria-hidden={navigationMenuState === 'closing'}
-              data-state={navigationMenuState}
-              sx={{ bgcolor: 'background.paper', color: 'text.primary', borderColor: 'primary.main' }}
-              onAnimationEnd={() =>
-                setNavigationMenuState((state) => state === 'closing' ? 'closed' : state)
-              }
-            >
-              {can('chart.create') && (
-                <button type="button" className="dropdown-link" onClick={() => {
-                  setView('chart')
-                  setNavigationMenuState('closing')
-                }}>
-                  {text.newChart}
-                </button>
-              )}
-              {can('chart.view') && (
-                <button type="button" className="dropdown-link" onClick={() => {
-                  setView('lookup')
-                  setNavigationMenuState('closing')
-                }}>
-                  {text.viewCharts}
-                </button>
-              )}
-              {/* TODO: Link to the insights page when the new web app adds that route. */}
-              {can('insights.view') && (
-                <button type="button" className="dropdown-link dropdown-placeholder" disabled title={text.unavailable}>
-                  {text.insights}
-                </button>
-              )}
-              {can('user.invite') && (
-                <a className="dropdown-link" href="/invite" onClick={() => setNavigationMenuState('closing')}>
-                  {text.invite}
-                </a>
-              )}
-              <a className="dropdown-link" href="#preferences" onClick={() => setNavigationMenuState('closing')}>
-                {text.settings}
-              </a>
-            </Box>
-          )}
-        </div>
-        <span className="brand-mark" aria-hidden="true">R</span>
-        <span className="brand-name">Rescate de San Carlos</span>
-        <div className="topbar-spacer" />
-        <Stack
-          component="nav"
-          id="preferences"
-          className="topbar-preferences"
-          aria-label={text.preferences}
-          direction="row"
-          sx={{ alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}
-        >
-          <Stack direction="row" sx={{ alignItems: 'center' }}>
-            <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>EN</Typography>
-            <Switch
-              checked={language === 'es'}
-              onChange={() => onLanguageChange(language === 'en' ? 'es' : 'en')}
-              slotProps={{
-                input: {
-                  'aria-label': `${text.english} / ${text.spanish}`,
-                  'aria-checked': language === 'es',
-                },
-              }}
-            />
-            <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>ES</Typography>
-          </Stack>
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            value={theme}
-            onChange={(_, next: Theme | null) => next && setTheme(next)}
-            aria-label={text.themeLabel}
-          >
-            {(['system', 'light', 'dark'] as const).map((option) => (
-              <ToggleButton key={option} value={option} sx={{ minHeight: 36, px: 1.5 }}>
-                {option === 'system' ? text.themeSystem : option === 'light' ? text.themeLight : text.themeDark}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-        </Stack>
-        <div className="account-menu" ref={accountRef}>
-          <button
-            type="button"
-            className="account-trigger"
-            aria-label={text.openAccount}
-            aria-expanded={accountMenuState === 'open'}
-            aria-controls="account-dropdown"
-            onClick={() => {
-              setAccountMenuState((state) => state === 'open' ? 'closing' : 'open')
-              setNavigationMenuState((state) => state === 'closed' ? state : 'closing')
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 21v-2a8 8 0 0 1 16 0v2z" />
-            </svg>
-          </button>
-          {accountMenuState !== 'closed' && (
-            <Box
-              id="account-dropdown"
-              className="dropdown-menu account-dropdown"
-              aria-hidden={accountMenuState === 'closing'}
-              data-state={accountMenuState}
-              sx={{ bgcolor: 'background.paper', color: 'text.primary', borderColor: 'primary.main' }}
-              onAnimationEnd={() =>
-                setAccountMenuState((state) => state === 'closing' ? 'closed' : state)
-              }
-            >
-              <span className="dropdown-user-name">{session.user.name ?? session.user.email}</span>
-              <a className="dropdown-link" href="#preferences" onClick={() => setAccountMenuState('closing')}>
-                {text.settings}
-              </a>
-              <button type="button" className="dropdown-link" onClick={onLogout}>
-                {text.logout}
-              </button>
-            </Box>
-          )}
-        </div>
-      </Box>
+      <NavBar
+        language={language}
+        onLanguageChange={onLanguageChange}
+        theme={theme}
+        onThemeChange={onThemeChange}
+        navigation={menus.navigation}
+        account={menus.account}
+      />
       <Box
         component="main"
-        sx={{ width: 'min(100% - 2rem, 920px)', mx: 'auto', py: { xs: 3, sm: 'clamp(1.5rem, 8vw, 5rem)' } }}
+        sx={{
+          width: view === 'invite' ? 'min(100% - 2rem, 520px)' : 'min(100% - 2rem, 920px)',
+          mx: 'auto',
+          py: { xs: 3, sm: 'clamp(1.5rem, 8vw, 5rem)' },
+        }}
       >
-        <Box component="header" sx={{ mb: 4 }}>
-          <Typography variant="overline" component="p" color="primary" sx={{ fontWeight: 700, letterSpacing: '0.12em', m: 0, mb: 1 }}>
-            Rescate de San Carlos
-          </Typography>
-          <Typography variant="h2" component="h1" sx={{ fontWeight: 800, fontSize: 'clamp(2.5rem, 7vw, 4.5rem)', lineHeight: 1 }}>
-            {view === 'chart' ? text.newChart : view === 'none' ? 'Rescate de San Carlos' : text.chart}
-          </Typography>
-        </Box>
+        {view !== 'invite' && (
+          <Box component="header" sx={{ mb: 4 }}>
+            <Typography variant="overline" component="p" color="primary" sx={{ fontWeight: 700, letterSpacing: '0.12em', m: 0, mb: 1 }}>
+              Rescate de San Carlos
+            </Typography>
+            <Typography variant="h2" component="h1" sx={{ fontWeight: 800, fontSize: 'clamp(2.5rem, 7vw, 4.5rem)', lineHeight: 1 }}>
+              {view === 'chart' ? text.newChart : view === 'none' ? 'Rescate de San Carlos' : text.chart}
+            </Typography>
+          </Box>
+        )}
 
         {/* <ToggleButtonGroup
           exclusive
@@ -567,6 +369,8 @@ export function AppContent({ session, language, onLanguageChange, onLogout }: Ap
         </ToggleButtonGroup> */}
 
         <ChartDetailDialog chartId={openChartId} language={language} onClose={() => setOpenChartId(null)} />
+
+        {view === 'invite' && <InvitePage language={language} />}
 
         {view === 'chart' && <ChartFormPage language={language} role={session.user.role} userId={session.user.user_id} />}
 
@@ -658,15 +462,10 @@ export function AppContent({ session, language, onLanguageChange, onLogout }: Ap
 // asked who is logged in, or the app. Keeps the language so both share it.
 export default function App() {
   const [language, setLanguage] = useState<Language>('en')
+  const { theme, setTheme } = useThemePreference()
   // undefined: still asking the server. null: nobody is signed in.
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [sessionEnded, setSessionEnded] = useState(false)
-
-  // The saved theme applies on the sign-in page too, not only after signing in
-  useEffect(() => {
-    const saved = readTheme()
-    if (saved !== 'system') document.documentElement.setAttribute('data-theme', saved)
-  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -718,7 +517,9 @@ export default function App() {
       <ThemeBridge>
         <LoginPage
           language={language}
-          onLanguageChange={() => setLanguage(language === 'en' ? 'es' : 'en')}
+          onLanguageChange={setLanguage}
+          theme={theme}
+          onThemeChange={setTheme}
           onLogin={handleLogin}
           sessionEnded={sessionEnded}
         />
@@ -733,6 +534,8 @@ export default function App() {
       session={session}
       language={language}
       onLanguageChange={setLanguage}
+      theme={theme}
+      onThemeChange={setTheme}
       onLogout={handleLogout}
     />
   )

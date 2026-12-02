@@ -57,7 +57,10 @@ const signedInAs = (role: Role, name?: string | null): Record<string, Handler> =
 })
 
 beforeEach(() => localStorage.clear())
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  window.history.replaceState({}, '', '/')
+})
 
 async function signIn(u: ReturnType<typeof userEvent.setup>, email = 'a@example.test', password = 'a long password') {
   await u.type(await screen.findByRole('textbox', { name: 'Email' }), email)
@@ -72,6 +75,9 @@ describe('when nobody is signed in', () => {
 
     expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Open navigation menu' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open account menu' })).not.toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Language and theme settings' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
     expect(calls.map((c) => c.path)).toEqual(['/api/auth/me'])
   })
 
@@ -92,6 +98,18 @@ describe('when nobody is signed in', () => {
 
     expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Correo electrónico' })).toBeInTheDocument()
+  })
+
+  it('lets the user change and persist the theme before signing in', async () => {
+    const u = userEvent.setup()
+    server({})
+    render(<App />)
+
+    await u.click(await screen.findByRole('button', { name: 'Dark' }))
+
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    expect(localStorage.getItem('rescate:theme')).toBe('dark')
+    expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('says registration is by invitation and password reset is not available yet', async () => {
@@ -200,6 +218,28 @@ describe('when someone is already signed in', () => {
 
     await u.click(await screen.findByRole('button', { name: 'Open account menu' }))
     expect(screen.getByText('admin@example.test')).toBeInTheDocument()
+  })
+
+  it('renders the invite page inside the authenticated app shell', async () => {
+    const u = userEvent.setup()
+    window.history.pushState({}, '', '/invite')
+    server(signedInAs('admin', 'Ada Admin'))
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Invite a user' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Open account menu' })).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Open navigation menu' }))
+    expect(screen.getByRole('link', { name: 'Invite people' })).toHaveAttribute('href', '/invite')
+    expect(calls.map((call) => call.path)).toEqual(['/api/auth/me'])
+  })
+
+  it('does not expose the invite form to a signed-in user without invite permission', async () => {
+    window.history.pushState({}, '', '/invite')
+    server(signedInAs('provider'))
+    render(<App />)
+
+    expect(await screen.findByText('There are no pages for your role here yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Email' })).not.toBeInTheDocument()
   })
 })
 

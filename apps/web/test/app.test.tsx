@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppContent } from '../src/App'
 import type { Session } from '../src/auth/api'
+import { useThemePreference } from '../src/theme/useThemePreference'
 
 const patient = {
   patient_id: 3,
@@ -33,7 +34,17 @@ const adminSession: Session = {
 }
 function App() {
   const [language, setLanguage] = useState<'en' | 'es'>('en')
-  return <AppContent session={adminSession} language={language} onLanguageChange={setLanguage} onLogout={() => {}} />
+  const { theme, setTheme } = useThemePreference()
+  return (
+    <AppContent
+      session={adminSession}
+      language={language}
+      onLanguageChange={setLanguage}
+      theme={theme}
+      onThemeChange={setTheme}
+      onLogout={() => {}}
+    />
+  )
 }
 
 const CACHE_KEY = 'rescate:last-record'

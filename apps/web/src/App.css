@@ -49,14 +49,11 @@
 }
 
 .brand-mark {
-  display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
-  flex: 0 0 2.75rem;
-  place-items: center;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  font-weight: 800;
+  display: block;
+  width: 4.125rem;
+  height: 4.125rem;
+  flex: 0 0 4.125rem;
+  object-fit: contain;
 }
 
 .brand-name {
@@ -180,9 +177,9 @@
   }
 
   .brand-mark {
-    width: 2.25rem;
-    height: 2.25rem;
-    flex-basis: 2.25rem;
+    width: 3.375rem;
+    height: 3.375rem;
+    flex-basis: 3.375rem;
   }
 
   .brand-name {
@@ -223,72 +220,6 @@
 
 .login-page {
   min-height: 100vh;
-}
-
-.login-topbar {
-  display: flex;
-  align-items: center;
-  min-height: 5.5rem;
-  padding: 0.5rem clamp(0.75rem, 1.5vw, 1.5rem);
-}
-
-.login-brand {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.login-brand img {
-  width: 4.25rem;
-  height: 3.5rem;
-  flex: 0 0 auto;
-  object-fit: contain;
-}
-
-.login-header-actions,
-.login-language-control {
-  display: flex;
-  align-items: center;
-}
-
-.login-header-actions {
-  gap: clamp(0.5rem, 2vw, 1.5rem);
-  margin-left: auto;
-}
-
-.login-language-control {
-  gap: 0.5rem;
-}
-
-.login-language-copy {
-  display: grid;
-  font-size: 0.6rem;
-  line-height: 1.35;
-}
-
-.login-language-copy span + span {
-  color: #647181;
-  font-size: 0.55rem;
-}
-
-.login-account-button.MuiIconButton-root {
-  width: 2.75rem;
-  height: 2.75rem;
-  color: inherit;
-}
-
-.login-account-button svg {
-  width: 2rem;
-  height: 2rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
 }
 
 .login-content {
@@ -374,33 +305,6 @@
 }
 
 @media (max-width: 520px) {
-  .login-topbar {
-    flex-wrap: wrap;
-    min-height: 4.5rem;
-    row-gap: 0.25rem;
-    padding: 0.4rem 0.5rem;
-  }
-
-  .login-brand {
-    flex: 1 0 100%;
-    gap: 0.25rem;
-    font-size: 0.65rem;
-  }
-
-  .login-brand img {
-    width: 3.5rem;
-    height: 2.8rem;
-  }
-
-  .login-language-control {
-    gap: 0.2rem;
-  }
-
-  .login-header-actions {
-    flex: 1 0 100%;
-    justify-content: flex-end;
-  }
-
   .login-content {
     width: calc(100% - 1.5rem);
     margin-top: 2rem;

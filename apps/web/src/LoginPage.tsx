@@ -16,21 +16,17 @@ import {
   CardContent,
   Divider,
   Stack,
-  Switch,
   TextField,
   Typography,
 } from '@mui/material'
-import rescueLogo from './assets/Rescate-Logo.jpg'
 import type { LoginError, LoginResult } from './auth/api'
+import type { ThemePreference } from './theme/useThemePreference'
+import { NavBar } from './NavBar'
 
 type Language = 'en' | 'es'
 
 const copy = {
   en: {
-    language: 'Language',
-    languagePair: 'Español / English',
-    switchLabel: 'English / Español',
-    brand: 'Rescate de San Carlos',
     pageLabel: 'Login page',
     title: 'Login',
     email: 'Email',
@@ -50,10 +46,6 @@ const copy = {
     },
   },
   es: {
-    language: 'Idioma',
-    languagePair: 'Español / English',
-    switchLabel: 'English / Español',
-    brand: 'Rescate de San Carlos',
     pageLabel: 'Página de inicio de sesión',
     title: 'Iniciar sesión',
     email: 'Correo electrónico',
@@ -76,7 +68,9 @@ const copy = {
 
 interface LoginPageProps {
   language: Language
-  onLanguageChange: () => void
+  onLanguageChange: (language: Language) => void
+  theme: ThemePreference
+  onThemeChange: (theme: ThemePreference) => void
   onLogin: (email: string, password: string) => Promise<LoginResult>
   sessionEnded?: boolean // a session ended while the user was signed in
 }
@@ -84,6 +78,8 @@ interface LoginPageProps {
 export default function LoginPage({
   language,
   onLanguageChange,
+  theme,
+  onThemeChange,
   onLogin,
   sessionEnded = false,
 }: LoginPageProps) {
@@ -109,35 +105,15 @@ export default function LoginPage({
   }
 
   return (
-    <Box component="main" className="login-page" aria-label={text.pageLabel}>
-      <Box component="header" className="login-topbar" sx={{ bgcolor: 'action.selected', color: 'text.primary' }}>
-        <div className="login-brand">
-          <img src={rescueLogo} alt={`${text.brand} logo`} />
-          <span>{text.brand}</span>
-        </div>
+    <div className="app-shell login-page">
+      <NavBar
+        language={language}
+        onLanguageChange={onLanguageChange}
+        theme={theme}
+        onThemeChange={onThemeChange}
+      />
 
-        <div className="login-header-actions">
-          <div className="login-language-control">
-            <div className="login-language-copy">
-              <span>{text.language}</span>
-              <span>{text.languagePair}</span>
-            </div>
-            <Switch
-              size="small"
-              checked={language === 'es'}
-              onChange={onLanguageChange}
-              slotProps={{
-                input: {
-                  'aria-label': text.switchLabel,
-                  'aria-checked': language === 'es',
-                },
-              }}
-            />
-          </div>
-        </div>
-      </Box>
-
-      <Box className="login-content">
+      <Box component="main" className="login-content" aria-label={text.pageLabel}>
         <Card className="login-card" variant="outlined">
           <CardContent className="login-card-content">
             <Typography component="h1" className="login-title">
@@ -209,6 +185,6 @@ export default function LoginPage({
           </CardContent>
         </Card>
       </Box>
-    </Box>
+    </div>
   )
 }
