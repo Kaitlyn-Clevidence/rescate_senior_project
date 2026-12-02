@@ -46,7 +46,7 @@ export interface ChartNatureOfCallRecord {
   natureOfCall: string | null;
 }
 
-export interface ChartReportRepository {
+export interface ChartRepository {
   findNatureOfCallByDateRange(range: DateRange): Promise<ChartNatureOfCallRecord[]>;
 }
 
@@ -58,7 +58,7 @@ export interface AmbulanceRunRecord {
   departSceneAt: Date | null; 
 }
 
-export interface AmbulanceReportRepository {
+export interface AmbulanceRepository {
   findRunsByDateRange(range: DateRange): Promise<AmbulanceRunRecord[]>;
 }
 
@@ -68,7 +68,7 @@ export interface ClinicVisitRecord {
   reasonForVisit: string | null; 
 }
 
-export interface ClinicReportRepository {
+export interface ClinicRepository {
   findVisitsByIntakeRange(range: DateRange): Promise<ClinicVisitRecord[]>;
 }
 
@@ -142,9 +142,9 @@ const MS_PER_DAY = 86_400_000;
 
 export class ReportService {
   constructor(
-    private readonly chartRepository: ChartReportRepository,
-    private readonly ambulanceRepository: AmbulanceReportRepository,
-    private readonly clinicRepository: ClinicReportRepository,
+    private readonly chartRepository: ChartRepository,
+    private readonly ambulanceRepository: AmbulanceRepository,
+    private readonly clinicRepository: ClinicRepository,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -300,9 +300,9 @@ export class ReportService {
 }
 
 export interface ReportServiceDeps {
-  chartRepository: ChartReportRepository;
-  ambulanceRepository: AmbulanceReportRepository;
-  clinicRepository: ClinicReportRepository;
+  chartRepository: ChartRepository;
+  ambulanceRepository: AmbulanceRepository;
+  clinicRepository: ClinicRepository;
   now?: () => Date;
 }
 
