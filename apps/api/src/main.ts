@@ -21,6 +21,7 @@ import { createAttachmentRepository } from "./repositories/AttachmentRepository.
 import { createAttachmentService } from "./services/AttachmentService.js";
 import { createLocalStorage } from "./services/StorageService.js";
 import { createReportService } from "./services/ReportService.js";
+import { reportRoutes } from "./http/routes/reportRoutes.js";
 
 const SETUP_LINK_MINUTES = 60 * 24;
 
@@ -34,6 +35,7 @@ const accounts = createAccountService(users, mail, {
 });
 
 const charts = createChartRepository(db);
+const reportService = createReportService({ chartRepository: charts });
 const patients = createPatientRepository(db);
 const traumaCauses = createTraumaCauseRepository(db);
 const chartService = createChartService({ charts, patients, users, traumaCauses });
@@ -55,6 +57,7 @@ if (config.demoMode) {
 }
 try {
   await app.listen({ port: config.port, host: "127.0.0.1" });
+  await app.register(reportRoutes, { prefix: "/api/reports", reportService });
 } catch (error) {
   app.log.error(error);
   await db.destroy();
