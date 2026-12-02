@@ -114,7 +114,11 @@ export default function LoginPage({
       />
 
       <Box component="main" className="login-content" aria-label={text.pageLabel}>
-        <Card className="login-card" variant="outlined">
+        <Card
+          className="login-card"
+          variant="outlined"
+          sx={{ bgcolor: 'background.paper', color: 'text.primary', borderColor: 'divider' }}
+        >
           <CardContent className="login-card-content">
             <Typography component="h1" className="login-title">
               {text.title}
@@ -123,12 +127,25 @@ export default function LoginPage({
             {sessionEnded && !error && <Alert severity="info" role="status">{text.sessionEnded}</Alert>}
 
             <Box component="form" onSubmit={submit}>
-              <Stack className="login-fields" spacing={1}>
+              <Stack
+                className="login-fields"
+                spacing={1}
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    minHeight: '2.75rem',
+                    borderRadius: '0.4rem',
+                    backgroundColor: 'background.paper',
+                  },
+                  '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
+                  '& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline': {
+                    borderColor: 'primary.main',
+                  },
+                }}
+              >
                 <div className="login-field">
                   <label htmlFor="login-email">{text.email}</label>
                   <TextField
                     id="login-email"
-                    className="login-input"
                     type="email"
                     placeholder={text.email}
                     autoComplete="email"
@@ -144,7 +161,6 @@ export default function LoginPage({
                   <label htmlFor="login-password">{text.password}</label>
                   <TextField
                     id="login-password"
-                    className="login-input"
                     type="password"
                     placeholder={text.password}
                     autoComplete="current-password"
@@ -164,6 +180,7 @@ export default function LoginPage({
                 </Button>
                 <Button
                   className="login-text-action"
+                  color="primary"
                   type="button"
                   onClick={() => setNotice(text.reset)}
                 >
@@ -174,9 +191,10 @@ export default function LoginPage({
 
             {notice && <Alert severity="info" role="status">{notice}</Alert>}
 
-            <Divider className="login-divider" />
+            <Divider className="login-divider" sx={{ borderColor: 'divider' }} />
             <Button
               className="login-text-action login-register"
+              color="primary"
               type="button"
               onClick={() => setNotice(text.registration)}
             >

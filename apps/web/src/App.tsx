@@ -5,7 +5,7 @@
 // Purpose: main entry point for the web app; 
 // handles the UI and fetches data from the API
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Box, Button, CardActionArea, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material'
 import { ChartDetailDialog } from './chartForm/ChartDetailDialog'
 import { ChartFormPage } from './chartForm/ChartFormPage'
@@ -18,9 +18,12 @@ import ThemeBridge from './theme/ThemeBridge'
 import { useThemePreference, type ThemePreference } from './theme/useThemePreference'
 import { NavBar } from './NavBar'
 import { useAppMenus } from './AppMenus'
-import { InvitePage } from './account/InvitePage'
 import { inviteCopy } from './account/copy'
 import './App.css'
+
+const InvitePage = lazy(() =>
+  import('./account/InvitePage').then((module) => ({ default: module.InvitePage })),
+)
 
 type Record_ = Record<string, unknown>
 type Language = 'en' | 'es'
@@ -370,7 +373,17 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
 
         <ChartDetailDialog chartId={openChartId} language={language} onClose={() => setOpenChartId(null)} />
 
-        {view === 'invite' && <InvitePage language={language} />}
+        {view === 'invite' && (
+          <Suspense
+            fallback={
+              <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '10rem' }}>
+                <CircularProgress aria-label={text.loading} />
+              </Box>
+            }
+          >
+            <InvitePage language={language} />
+          </Suspense>
+        )}
 
         {view === 'chart' && <ChartFormPage language={language} role={session.user.role} userId={session.user.user_id} />}
 

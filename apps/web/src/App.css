@@ -228,9 +228,8 @@
 }
 
 .login-card.MuiPaper-root {
-  border: 1.5px solid #a9c8f5;
+  border-width: 1.5px;
   border-radius: 2rem;
-  background-color: #e0e9f0;
   box-shadow: none;
 }
 
@@ -258,20 +257,6 @@
   line-height: 1.25;
 }
 
-.login-input .MuiOutlinedInput-root {
-  min-height: 2.75rem;
-  border-radius: 0.4rem;
-  background-color: transparent;
-}
-
-.login-input .MuiOutlinedInput-notchedOutline {
-  border-color: #a9c8f5;
-}
-
-.login-input .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
-  border-color: #6ea7ef;
-}
-
 .login-sign-in.MuiButton-root {
   align-self: center;
   width: 4rem;
@@ -279,7 +264,6 @@
   min-height: 2.75rem;
   margin-top: 0.15rem;
   border-radius: 999px;
-  background-color: #31aaf2;
   font-size: 0.55rem;
   font-weight: 500;
   text-transform: uppercase;
@@ -289,14 +273,12 @@
   align-self: center;
   min-height: 2.75rem;
   padding: 0 0.5rem;
-  color: #249fe8;
   font-size: 0.62rem;
   font-weight: 400;
 }
 
 .login-divider.MuiDivider-root {
   margin-top: 0.25rem;
-  border-color: #a9c8f5;
 }
 
 .login-register.MuiButton-root {

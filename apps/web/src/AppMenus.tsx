@@ -45,6 +45,7 @@ export function useAppMenus({ session, language, onLogout, onSelectView }: AppMe
   const accountRef = useRef<HTMLDivElement | null>(null)
   const text = copy[language]
   const can = (permission: Permission) => session?.permissions.includes(permission) ?? false
+  const settingsHref = window.location.pathname === '/invite' ? '/#preferences' : '#preferences'
 
   useEffect(() => {
     const closeMenus = (event: PointerEvent) => {
@@ -75,6 +76,7 @@ export function useAppMenus({ session, language, onLogout, onSelectView }: AppMe
     if (onSelectView) {
       return (
         <button type="button" className="dropdown-link" onClick={() => {
+          window.history.replaceState(null, '', `/?view=${view}`)
           onSelectView(view)
           setNavigationMenuState('closing')
         }}>
@@ -133,7 +135,7 @@ export function useAppMenus({ session, language, onLogout, onSelectView }: AppMe
               {text.invite}
             </a>
           )}
-          <a className="dropdown-link" href="#preferences" onClick={() => setNavigationMenuState('closing')}>
+          <a className="dropdown-link" href={settingsHref} onClick={() => setNavigationMenuState('closing')}>
             {text.settings}
           </a>
         </Box>
@@ -171,7 +173,7 @@ export function useAppMenus({ session, language, onLogout, onSelectView }: AppMe
           }
         >
           <span className="dropdown-user-name">{session.user.name ?? session.user.email}</span>
-          <a className="dropdown-link" href="#preferences" onClick={() => setAccountMenuState('closing')}>
+          <a className="dropdown-link" href={settingsHref} onClick={() => setAccountMenuState('closing')}>
             {text.settings}
           </a>
           <button type="button" className="dropdown-link" onClick={() => void onLogout()}>

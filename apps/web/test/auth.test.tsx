@@ -105,7 +105,15 @@ describe('when nobody is signed in', () => {
     server({})
     render(<App />)
 
+    await u.click(await screen.findByRole('button', { name: 'Light' }))
+    const loginCard = document.querySelector('.login-card')
+    expect(loginCard).not.toBeNull()
+    const lightBackground = getComputedStyle(loginCard!).backgroundColor
+
     await u.click(await screen.findByRole('button', { name: 'Dark' }))
+    await waitFor(() => {
+      expect(getComputedStyle(loginCard!).backgroundColor).not.toBe(lightBackground)
+    })
 
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
     expect(localStorage.getItem('rescate:theme')).toBe('dark')
