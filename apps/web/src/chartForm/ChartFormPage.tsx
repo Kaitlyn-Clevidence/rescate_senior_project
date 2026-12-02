@@ -636,7 +636,19 @@ export function ChartFormPage({ language }: { language: Language }) {
       {me?.role === 'trainee' && <Alert severity="info">{text.demo.asTrainee}</Alert>}
       {me?.role === 'board' && <Alert severity="warning">{text.demo.asBoard}</Alert>}
 
-      <Box sx={{ display: 'grid', gap: 3, alignItems: 'start', gridTemplateColumns: step === 'type' ? '1fr' : { xs: '1fr', sm: '260px minmax(0, 1fr)' } }}>
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 3,
+          alignItems: 'start',
+          gridTemplateColumns: step === 'type' ? '1fr' : { xs: '1fr', sm: '260px minmax(0, 1fr)' },
+          ...(step !== 'type' && {
+            '@media (min-width: 580px)': {
+              gridTemplateColumns: '260px minmax(0, 1fr)',
+            },
+          }),
+        }}
+      >
       {step !== 'type' && (
         <SummarySidebar state={state} natures={loaded.natures} language={language} update={update} setSection={setSection} />
       )}

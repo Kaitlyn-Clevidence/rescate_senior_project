@@ -68,6 +68,10 @@
   flex: 1;
 }
 
+.topbar-preferences {
+  flex: 0 1 auto;
+}
+
 .dropdown-menu {
   position: absolute;
   top: calc(100% + 0.5rem);
@@ -168,9 +172,11 @@
 
 @media (max-width: 520px) {
   .topbar {
+    flex-wrap: wrap;
     gap: 0.6rem;
     min-height: 4.25rem;
     padding-inline: 0.75rem;
+    padding-block: 0.4rem;
   }
 
   .brand-mark {
@@ -190,6 +196,19 @@
   .topbar-spacer {
     display: none;
   }
+
+  .account-menu {
+    order: 4;
+  }
+
+  .topbar-preferences {
+    order: 5;
+    flex: 1 0 100%;
+    min-width: 0;
+    max-width: 100%;
+    justify-content: flex-end;
+    padding-bottom: 0.25rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -199,5 +218,195 @@
 
   .dropdown-menu[data-state="closing"] {
     animation-duration: 1ms;
+  }
+}
+
+.login-page {
+  min-height: 100vh;
+}
+
+.login-topbar {
+  display: flex;
+  align-items: center;
+  min-height: 5.5rem;
+  padding: 0.5rem clamp(0.75rem, 1.5vw, 1.5rem);
+}
+
+.login-brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.login-brand img {
+  width: 4.25rem;
+  height: 3.5rem;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.login-header-actions,
+.login-language-control {
+  display: flex;
+  align-items: center;
+}
+
+.login-header-actions {
+  gap: clamp(0.5rem, 2vw, 1.5rem);
+  margin-left: auto;
+}
+
+.login-language-control {
+  gap: 0.5rem;
+}
+
+.login-language-copy {
+  display: grid;
+  font-size: 0.6rem;
+  line-height: 1.35;
+}
+
+.login-language-copy span + span {
+  color: #647181;
+  font-size: 0.55rem;
+}
+
+.login-account-button.MuiIconButton-root {
+  width: 2.75rem;
+  height: 2.75rem;
+  color: inherit;
+}
+
+.login-account-button svg {
+  width: 2rem;
+  height: 2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.login-content {
+  width: min(81%, 70rem);
+  margin: 3rem auto 0;
+}
+
+.login-card.MuiPaper-root {
+  border: 1.5px solid #a9c8f5;
+  border-radius: 2rem;
+  background-color: #e0e9f0;
+  box-shadow: none;
+}
+
+.login-card-content.MuiCardContent-root,
+.login-card-content.MuiCardContent-root:last-child {
+  padding: 1rem;
+}
+
+.login-title.MuiTypography-root {
+  margin-bottom: 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.login-fields {
+  gap: 0.5rem;
+}
+
+.login-field label {
+  display: block;
+  margin-bottom: 0.1rem;
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+
+.login-input .MuiOutlinedInput-root {
+  min-height: 2.75rem;
+  border-radius: 0.4rem;
+  background-color: transparent;
+}
+
+.login-input .MuiOutlinedInput-notchedOutline {
+  border-color: #a9c8f5;
+}
+
+.login-input .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
+  border-color: #6ea7ef;
+}
+
+.login-sign-in.MuiButton-root {
+  align-self: center;
+  width: 4rem;
+  min-width: 4rem;
+  min-height: 2.75rem;
+  margin-top: 0.15rem;
+  border-radius: 999px;
+  background-color: #31aaf2;
+  font-size: 0.55rem;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.login-text-action.MuiButton-root {
+  align-self: center;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  color: #249fe8;
+  font-size: 0.62rem;
+  font-weight: 400;
+}
+
+.login-divider.MuiDivider-root {
+  margin-top: 0.25rem;
+  border-color: #a9c8f5;
+}
+
+.login-register.MuiButton-root {
+  display: flex;
+  margin: 0 auto;
+}
+
+@media (max-width: 520px) {
+  .login-topbar {
+    flex-wrap: wrap;
+    min-height: 4.5rem;
+    row-gap: 0.25rem;
+    padding: 0.4rem 0.5rem;
+  }
+
+  .login-brand {
+    flex: 1 0 100%;
+    gap: 0.25rem;
+    font-size: 0.65rem;
+  }
+
+  .login-brand img {
+    width: 3.5rem;
+    height: 2.8rem;
+  }
+
+  .login-language-control {
+    gap: 0.2rem;
+  }
+
+  .login-header-actions {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+
+  .login-content {
+    width: calc(100% - 1.5rem);
+    margin-top: 2rem;
+  }
+
+  .login-card.MuiPaper-root {
+    border-radius: 1.5rem;
   }
 }
