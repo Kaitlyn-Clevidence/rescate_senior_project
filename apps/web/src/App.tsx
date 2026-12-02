@@ -6,9 +6,13 @@
 // handles the UI and fetches data from the API
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Box, Button, CardActionArea, Paper, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Alert, Box, Button, CardActionArea, CircularProgress, Paper, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { ChartDetailDialog } from './chartForm/ChartDetailDialog'
 import { ChartFormPage } from './chartForm/ChartFormPage'
+import { fetchSession, login, logout, type Permission, type Session } from './auth/api'
+import { CHART_CACHE_KEY, clearLocalData } from './auth/localData'
+import { dropDraftOfOtherUser } from './chartForm/draft'
+import { onUnauthorized, reportUnauthorized } from './auth/unauthorized'
 import LoginPage from './LoginPage'
 import ThemeBridge from './theme/ThemeBridge'
 import './App.css'
@@ -18,7 +22,7 @@ type Language = 'en' | 'es'
 type Lookup = 'patients' | 'charts'
 type Theme = 'system' | 'light' | 'dark'
 type MenuState = 'closed' | 'open' | 'closing'
-type View = 'lookup' | 'chart' | 'login'
+type View = 'lookup' | 'chart' | 'none'
 
 const THEME_KEY = 'rescate:theme'
 
@@ -38,7 +42,6 @@ type CachedChart = {
   savedAt: number
 }
 
-const CHART_CACHE_KEY = 'rescate:last-record'
 const CHART_CACHE_TTL = 30 * 60 * 1000
 
 const copy = {
@@ -71,8 +74,8 @@ const copy = {
     viewCharts: 'View Charts',
     insights: 'Insights',
     settings: 'Settings',
-    userName: 'User Name',
-    loginPreview: 'Login preview',
+    invite: 'Invite people',
+    noAccess: 'There are no pages for your role here yet.',
     logout: 'Logout',
     unavailable: 'This page or action has not been implemented yet.',
     openHint: 'Click a chart to see all of its details.',
@@ -108,8 +111,8 @@ const copy = {
     viewCharts: 'Ver expedientes',
     insights: 'Estadísticas',
     settings: 'Configuración',
-    userName: 'Nombre de usuario',
-    loginPreview: 'Vista previa de inicio',
+    invite: 'Invitar personas',
+    noAccess: 'Todavía no hay páginas para su rol aquí.',
     logout: 'Cerrar sesión',
     unavailable: 'Esta página o acción todavía no está disponible.',
     openHint: 'Haga clic en un expediente para ver todos sus detalles.',
@@ -201,9 +204,21 @@ function discardCachedChart() {
   }
 }
 
-function App() {
+// A 401 means the session ended (or never existed): tell the app once, in one place
+function checkSignedIn(response: Response): Response {
+  if (response.status === 401) reportUnauthorized()
+  return response
+}
+
+interface AppContentProps {
+  session: Session
+  language: Language
+  onLanguageChange: (language: Language) => void
+  onLogout: () => void
+}
+
+export function AppContent({ session, language, onLanguageChange, onLogout }: AppContentProps) {
   const [initialCache] = useState<CachedChart | null>(readCachedChart)
-  const [language, setLanguage] = useState<Language>('en')
   const [patient, setPatient] = useState<Record_ | null>(
     initialCache?.patient ?? null,
   )
@@ -249,16 +264,14 @@ function App() {
       document.removeEventListener('keydown', closeMenusOnEscape)
     }
   }, [])
-  const [view, setView] = useState<View>('chart')
-  const [previousView, setPreviousView] = useState<'lookup' | 'chart'>('chart')
+  const can = (permission: Permission) => session.permissions.includes(permission)
+  // Land on the first page this role may use
+  const [view, setView] = useState<View>(
+    session.permissions.includes('chart.create') ? 'chart'
+      : session.permissions.includes('chart.view') ? 'lookup' : 'none',
+  )
   const [openChartId, setOpenChartId] = useState<number | null>(null)
-  const pageTitle = view === 'chart' ? text.newChart : text.chart
-
-  const openLoginPreview = () => {
-    if (view !== 'login') setPreviousView(view)
-    setView('login')
-    setAccountMenuState('closing')
-  }
+  const pageTitle = view === 'chart' ? text.newChart : view === 'none' ? 'Rescate de San Carlos' : text.chart
 
   useEffect(() => {
     const root = document.documentElement
@@ -319,8 +332,8 @@ function App() {
 
       if (lookup === 'patients') {
         const [patientRes, chartsRes] = await Promise.all([
-          fetch(`/api/patients/${id}`),
-          fetch(`/api/patients/${id}/charts`),
+          fetch(`/api/patients/${id}`).then(checkSignedIn),
+          fetch(`/api/patients/${id}/charts`).then(checkSignedIn),
         ])
         if (patientRes.status === 404) throw new Error(text.notFound)
         if (!patientRes.ok) throw new Error(`Request failed (${patientRes.status})`)
@@ -341,7 +354,7 @@ function App() {
         next = patientData as Record_
         nextCharts = chartsData as Record_[]
       } else {
-        const response = await fetch(`/api/charts/${id}`)
+        const response = checkSignedIn(await fetch(`/api/charts/${id}`))
 
         if (response.status === 404) throw new Error(text.notFound)
         if (!response.ok) throw new Error(`Request failed (${response.status})`)
@@ -387,7 +400,6 @@ function App() {
   return (
     <ThemeBridge>
       <div className="app-shell">
-      {view !== 'login' && (
       <Box component="header" className="topbar" sx={{ bgcolor: 'action.selected', color: 'text.primary' }}>
         <div className="navigation-menu" ref={navigationRef}>
           <button
@@ -418,22 +430,33 @@ function App() {
                 setNavigationMenuState((state) => state === 'closing' ? 'closed' : state)
               }
             >
-              <button type="button" className="dropdown-link" onClick={() => {
-                setView('chart')
-                setNavigationMenuState('closing')
-              }}>
-                {text.newChart}
-              </button>
-              <button type="button" className="dropdown-link" onClick={() => {
-                setView('lookup')
-                setNavigationMenuState('closing')
-              }}>
-                {text.viewCharts}
-              </button>
+              {can('chart.create') && (
+                <button type="button" className="dropdown-link" onClick={() => {
+                  setView('chart')
+                  setNavigationMenuState('closing')
+                }}>
+                  {text.newChart}
+                </button>
+              )}
+              {can('chart.view') && (
+                <button type="button" className="dropdown-link" onClick={() => {
+                  setView('lookup')
+                  setNavigationMenuState('closing')
+                }}>
+                  {text.viewCharts}
+                </button>
+              )}
               {/* TODO: Link to the insights page when the new web app adds that route. */}
-              <button type="button" className="dropdown-link dropdown-placeholder" disabled title={text.unavailable}>
-                {text.insights}
-              </button>
+              {can('insights.view') && (
+                <button type="button" className="dropdown-link dropdown-placeholder" disabled title={text.unavailable}>
+                  {text.insights}
+                </button>
+              )}
+              {can('user.invite') && (
+                <a className="dropdown-link" href="/invite" onClick={() => setNavigationMenuState('closing')}>
+                  {text.invite}
+                </a>
+              )}
               <a className="dropdown-link" href="#preferences" onClick={() => setNavigationMenuState('closing')}>
                 {text.settings}
               </a>
@@ -455,7 +478,7 @@ function App() {
             <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>EN</Typography>
             <Switch
               checked={language === 'es'}
-              onChange={() => setLanguage(language === 'en' ? 'es' : 'en')}
+              onChange={() => onLanguageChange(language === 'en' ? 'es' : 'en')}
               slotProps={{
                 input: {
                   'aria-label': `${text.english} / ${text.spanish}`,
@@ -507,30 +530,17 @@ function App() {
                 setAccountMenuState((state) => state === 'closing' ? 'closed' : state)
               }
             >
-              {/* TODO: Replace the placeholder with the signed-in user's name when authentication exists. */}
-              <span className="dropdown-user-name">{text.userName}</span>
-              <button type="button" className="dropdown-link" onClick={openLoginPreview}>
-                {text.loginPreview}
-              </button>
+              <span className="dropdown-user-name">{session.user.name ?? session.user.email}</span>
               <a className="dropdown-link" href="#preferences" onClick={() => setAccountMenuState('closing')}>
                 {text.settings}
               </a>
-              {/* TODO: Connect logout after authentication is implemented in the new web app. */}
-              <button type="button" className="dropdown-placeholder" disabled title={text.unavailable}>
+              <button type="button" className="dropdown-link" onClick={onLogout}>
                 {text.logout}
               </button>
             </Box>
           )}
         </div>
       </Box>
-      )}
-      {view === 'login' ? (
-        <LoginPage
-          language={language}
-          onLanguageChange={() => setLanguage(language === 'en' ? 'es' : 'en')}
-          onBackToApp={() => setView(previousView)}
-        />
-      ) : (
       <Box
         component="main"
         sx={{ width: 'min(100% - 2rem, 920px)', mx: 'auto', py: { xs: 3, sm: 'clamp(1.5rem, 8vw, 5rem)' } }}
@@ -540,7 +550,7 @@ function App() {
             Rescate de San Carlos
           </Typography>
           <Typography variant="h2" component="h1" sx={{ fontWeight: 800, fontSize: 'clamp(2.5rem, 7vw, 4.5rem)', lineHeight: 1 }}>
-            {view === 'chart' ? text.newChart : text.chart}
+            {view === 'chart' ? text.newChart : view === 'none' ? 'Rescate de San Carlos' : text.chart}
           </Typography>
         </Box>
 
@@ -558,7 +568,9 @@ function App() {
 
         <ChartDetailDialog chartId={openChartId} language={language} onClose={() => setOpenChartId(null)} />
 
-        {view === 'chart' && <ChartFormPage language={language} />}
+        {view === 'chart' && <ChartFormPage language={language} role={session.user.role} userId={session.user.user_id} />}
+
+        {view === 'none' && <Alert severity="info">{text.noAccess}</Alert>}
 
         {view === 'lookup' && (
           <>
@@ -637,10 +649,91 @@ function App() {
           </>
         )}
       </Box>
-      )}
       </div>
     </ThemeBridge>
   )
 }
 
-export default App
+// Decides what to show: the sign-in page, a short check while the server is
+// asked who is logged in, or the app. Keeps the language so both share it.
+export default function App() {
+  const [language, setLanguage] = useState<Language>('en')
+  // undefined: still asking the server. null: nobody is signed in.
+  const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [sessionEnded, setSessionEnded] = useState(false)
+
+  // The saved theme applies on the sign-in page too, not only after signing in
+  useEffect(() => {
+    const saved = readTheme()
+    if (saved !== 'system') document.documentElement.setAttribute('data-theme', saved)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchSession().then((found) => { if (!cancelled) setSession(found) })
+    return () => { cancelled = true }
+  }, [])
+
+  // An unfinished chart left on this device by someone else is removed, not offered
+  const signedInUserId = session?.user.user_id
+  useEffect(() => {
+    if (signedInUserId !== undefined) dropDraftOfOtherUser(signedInUserId)
+  }, [signedInUserId])
+
+  // Any 401 from anywhere in the app: forget the user and what was cached for them
+  useEffect(() => onUnauthorized(() => {
+    clearLocalData()
+    setSession(null)
+    setSessionEnded(true)
+  }), [])
+
+  async function handleLogin(email: string, password: string) {
+    const result = await login(email, password)
+    if (result.ok) {
+      setSessionEnded(false)
+      setSession(result.session)
+    }
+    return result
+  }
+
+  async function handleLogout() {
+    await logout()
+    clearLocalData()
+    setSessionEnded(false)
+    setSession(null)
+  }
+
+  if (session === undefined) {
+    return (
+      <ThemeBridge>
+        <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '60vh' }}>
+          <CircularProgress aria-label={copy[language].loading} />
+        </Box>
+      </ThemeBridge>
+    )
+  }
+
+  if (session === null) {
+    return (
+      <ThemeBridge>
+        <LoginPage
+          language={language}
+          onLanguageChange={() => setLanguage(language === 'en' ? 'es' : 'en')}
+          onLogin={handleLogin}
+          sessionEnded={sessionEnded}
+        />
+      </ThemeBridge>
+    )
+  }
+
+  // key: a different user starts with a clean page, never the last user's search
+  return (
+    <AppContent
+      key={session.user.user_id}
+      session={session}
+      language={language}
+      onLanguageChange={setLanguage}
+      onLogout={handleLogout}
+    />
+  )
+}

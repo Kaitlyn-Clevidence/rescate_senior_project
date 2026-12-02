@@ -7,7 +7,8 @@
 
 import rateLimit from "@fastify/rate-limit";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { AuthService } from "../../services/AuthService.js";
+import type { AuthenticatedUser, AuthService } from "../../services/AuthService.js";
+import { ROLE_PERMISSIONS } from "../permissions.js";
 
 export const SESSION_COOKIE = "rescate_session";
 
@@ -30,6 +31,13 @@ const loginSchema = {
     },
   },
 } as const;
+
+// What the web app is told about whoever is logged in: who they are, and what
+// they may do. The permissions come from the one table in permissions.ts, so
+// the web app never keeps a second copy that could drift.
+function sessionBody(user: AuthenticatedUser) {
+  return { user, permissions: ROLE_PERMISSIONS[user.role] };
+}
 
 export function readToken(request: FastifyRequest): string | undefined {
   return request.cookies[SESSION_COOKIE];
@@ -73,7 +81,7 @@ export function registerAuthRoutes(
           secure: options.secureCookie,
           expires: result.expiresAt,
         });
-        return { user: result.user };
+        return sessionBody(result.user);
       }
     );
 
@@ -95,7 +103,7 @@ export function registerAuthRoutes(
             reply.clearCookie(SESSION_COOKIE, { path: "/" });
             return reply.code(401).send({ error: "unauthenticated" });
         }
-        return { user };
+        return sessionBody(user);
     });
   });
 }   

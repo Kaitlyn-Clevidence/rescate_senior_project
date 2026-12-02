@@ -26,7 +26,7 @@ const causes = [{ trauma_cause_id: 7, code: 'fall', name_en: 'Fall', name_es: 'C
 interface Server {
   numbersGiven: number
   numberFails: boolean
-  submitted: { user: string | null; body: Record<string, unknown> }[]
+  submitted: { demoHeader: string | null; body: Record<string, unknown> }[]
   staffStatus: number
   submit: () => { status: number; body: unknown }
   failNetwork: boolean
@@ -54,7 +54,7 @@ function setup(overrides: Partial<Server> = {}) {
       case '/api/form/natures': return json(200, natures)
       case '/api/form/fields': return json(200, fields)
       case '/api/form/trauma-causes': return json(200, causes)
-      case '/api/form/staff': return server.staffStatus === 200 ? json(200, staff) : json(server.staffStatus, { error: 'demo_mode_disabled' })
+      case '/api/form/staff': return server.staffStatus === 200 ? json(200, staff) : json(server.staffStatus, { error: 'internal_error' })
       case '/api/form/definition': {
         const nature = url.searchParams.get('nature')
         const ama = url.searchParams.get('ama') === 'true'
@@ -68,7 +68,7 @@ function setup(overrides: Partial<Server> = {}) {
         })
       }
       case '/api/charts': {
-        server.submitted.push({ user: new Headers(init?.headers).get('x-demo-user'), body: JSON.parse(String(init?.body)) })
+        server.submitted.push({ demoHeader: new Headers(init?.headers).get('x-demo-user'), body: JSON.parse(String(init?.body)) })
         const out = server.submit()
         return json(out.status, out.body)
       }
@@ -89,10 +89,6 @@ const SAME_IN_BOTH = new Set(['ama', 'consent'])
 
 const user = () => userEvent.setup()
 
-async function pickUser(u: ReturnType<typeof user>, name: string) {
-  await u.click(await screen.findByRole('combobox', { name: /who is filling this out/i }))
-  await u.click(await screen.findByRole('option', { name: new RegExp(name) }))
-}
 async function toReview(u: ReturnType<typeof user>) {
   await chooseType(u)
   await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
@@ -126,15 +122,14 @@ describe('New chart page', () => {
   it('walks a clinic chart from start to a saved chart and sends what was typed', async () => {
     const server = setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
-    await pickUser(u, 'Demo Provider One')
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await fillClinicChart(u)
     await u.click(screen.getByRole('button', { name: 'Submit chart' }))
 
     await screen.findByText(/Chart saved/)
     expect(server.submitted).toHaveLength(1)
-    const { user: who, body } = server.submitted[0]
-    expect(who).toBe('2')
+    const { demoHeader, body } = server.submitted[0]
+    expect(demoHeader).toBeNull() // who submits comes from the login, never from the page
     expect(body).toMatchObject({
       call_type: 'clinic',
       nature_of_call: 'bp_check',
@@ -172,9 +167,7 @@ describe('New chart page', () => {
       }),
     })
     const u = user()
-    render(<ChartFormPage language="es" />)
-    await u.click(await screen.findByRole('combobox', { name: /quién llena/i }))
-    await u.click(await screen.findByRole('option', { name: /Demo Provider One/ }))
+    render(<ChartFormPage language="es" role="provider" userId={1} />)
     await u.click(await screen.findByRole('button', { name: 'Clínica' }))
     await u.click(await screen.findByRole('button', { name: /Control de presión/ }))
     await u.click(await tab('Revisión'))
@@ -189,14 +182,12 @@ describe('New chart page', () => {
   it.each([
     [500, { error: 'internal_error' }, /problem saving/i],
     [403, { error: 'forbidden' }, /Check Permissions/i],
-    [403, { error: 'demo_mode_disabled' }, /not in demo mode/i],
-    [401, { error: 'demo_user_required' }, /Select User/i],
+    [401, { error: 'unauthenticated' }, /session ended/i],
     [418, {}, /Something went wrong/i],
   ])('explains a %i answer', async (status, body, message) => {
     setup({ submit: () => ({ status, body }) })
     const u = user()
-    render(<ChartFormPage language="en" />)
-    await pickUser(u, 'Demo Provider One')
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await toReview(u)
     await u.click(screen.getByRole('button', { name: 'Submit chart' }))
     expect(await screen.findByText(message)).toBeInTheDocument()
@@ -205,8 +196,7 @@ describe('New chart page', () => {
   it('says so when the server cannot be reached while saving', async () => {
     const server = setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
-    await pickUser(u, 'Demo Provider One')
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await toReview(u)
     const original = globalThis.fetch
     vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
@@ -218,19 +208,20 @@ describe('New chart page', () => {
     expect(server.submitted).toHaveLength(0)
   })
 
-  it('cannot submit without a person picked, or as a board member, and flags a trainee', async () => {
+  it('cannot submit as a board member', async () => {
     setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="board" userId={1} />)
     await toReview(u)
     expect(screen.getByRole('button', { name: 'Submit chart' })).toBeDisabled()
-    expect(screen.getByText(/Pick who is filling this out \(at the top\)/)).toBeInTheDocument()
-
-    await pickUser(u, 'Demo Board Member')
-    expect(screen.getByRole('button', { name: 'Submit chart' })).toBeDisabled()
     expect(screen.getAllByText(/Board members cannot create charts/).length).toBeGreaterThan(0)
+  })
 
-    await pickUser(u, 'Demo Trainee')
+  it('lets a trainee submit and flags it as practice', async () => {
+    setup()
+    const u = user()
+    render(<ChartFormPage language="en" role="trainee" userId={1} />)
+    await toReview(u)
     expect(screen.getByRole('button', { name: 'Submit chart' })).toBeEnabled()
     expect(screen.getAllByText(/practice chart/i).length).toBeGreaterThan(0)
   })
@@ -238,8 +229,7 @@ describe('New chart page', () => {
   it('shows a practice chart as checked and discarded', async () => {
     setup({ submit: () => ({ status: 200, body: { status: 'practice_discarded' } }) })
     const u = user()
-    render(<ChartFormPage language="en" />)
-    await pickUser(u, 'Demo Trainee')
+    render(<ChartFormPage language="en" role="trainee" userId={1} />)
     await toReview(u)
     await u.click(screen.getByRole('button', { name: 'Submit chart' }))
     expect(await screen.findByText(/Practice chart checked/)).toBeInTheDocument()
@@ -248,8 +238,7 @@ describe('New chart page', () => {
   it('asks for a cause on a Trauma ambulance call and sends it', async () => {
     const server = setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
-    await pickUser(u, 'Demo Provider One')
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u, 'Ambulance')
     await u.click(await screen.findByRole('button', { name: 'Trauma' }))
     await u.click(await screen.findByRole('combobox', { name: /Trauma Cause/ }))
@@ -269,7 +258,7 @@ describe('New chart page', () => {
   it('shows only the AMA form for an AMA chart', async () => {
     setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
   await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
     await u.click(screen.getByRole('checkbox', { name: /against medical advice/ }))
@@ -282,7 +271,7 @@ describe('New chart page', () => {
   it('adds and removes rows and optional sections', async () => {
     setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
   await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
     await u.click(await screen.findByRole('button', { name: 'Wound care' }))
@@ -298,22 +287,18 @@ describe('New chart page', () => {
     expect(screen.getByLabelText('Wound location')).toBeInTheDocument()
   })
 
-  it('still opens when the staff list cannot be loaded (demo mode off), but nobody can be picked or submit', async () => {
-    setup({ staffStatus: 403 })
+  it('still opens when the staff list cannot be loaded, and the chart can still be submitted', async () => {
+    setup({ staffStatus: 500 })
     const u = user()
-    render(<ChartFormPage language="en" />)
-    await u.click(await screen.findByRole('combobox', { name: /who is filling this out/i }))
-    expect(await screen.findByRole('option', { name: 'Pick a person' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: /Demo Provider One/ })).toBeNull()
-    await u.keyboard('{Escape}')
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await toReview(u)
-    expect(screen.getByRole('button', { name: 'Submit chart' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Submit chart' })).toBeEnabled()
   })
 
   it('offers a retry when the form cannot load, then loads', async () => {
     setup({ failNetwork: true })
     const u = user()
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     expect(await screen.findByText('The form could not load.')).toBeInTheDocument()
     setup()
     await u.click(screen.getByRole('button', { name: 'Try again' }))
@@ -324,34 +309,23 @@ describe('New chart page', () => {
   it('offers an unfinished draft, resumes it, and discards on request', async () => {
     setup()
     const u = user()
-    const first = render(<ChartFormPage language="en" />)
+    const first = render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
   await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
     await u.click(await tab('Narrative'))
     await u.type(screen.getByLabelText(/Narrative/), 'half done')
     first.unmount()
 
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     expect(await screen.findByText(/unfinished chart/)).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Resume' }))
     await u.click(await tab('Narrative'))
     expect(screen.getByLabelText(/Narrative/)).toHaveValue('half done')
     cleanup()
 
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await u.click(await screen.findByRole('button', { name: 'Discard' }))
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
-  })
-
-  it('remembers who was picked', async () => {
-    setup()
-    const u = user()
-    const first = render(<ChartFormPage language="en" />)
-    await pickUser(u, 'Demo Provider One')
-    first.unmount()
-    render(<ChartFormPage language="en" />)
-    const picker = await screen.findByRole('combobox', { name: /who is filling this out/i })
-    await waitFor(() => expect(within(picker.parentElement as HTMLElement).getByText(/Demo Provider One/)).toBeInTheDocument())
   })
 })
 
@@ -359,7 +333,7 @@ describe('sidebar and tabs share one draft', () => {
   it('shows a name typed on the tab, and a name typed in the sidebar shows on the tab', async () => {
     setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
     expect(screen.queryByRole('complementary')).not.toBeNull()
     await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
@@ -382,7 +356,7 @@ describe('Now buttons on the form', () => {
   it('fill the call date, and a time box on a tab, but not a birth date', async () => {
     setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
     await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
     const date = screen.getByLabelText('Call date and time') as HTMLInputElement
@@ -404,7 +378,7 @@ describe('age and date of birth', () => {
   it('shows a calculated Age, not an Estimated age box, once there is a date of birth', async () => {
     const server = setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
     await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
     await u.click(await tab('Patient'))
@@ -432,8 +406,7 @@ describe('age and date of birth', () => {
   it('does not send the estimate once there is a birth date', async () => {
     const server = setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
-    await pickUser(u, 'Demo Provider One')
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
     await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
     await u.click(await tab('Patient'))
@@ -448,8 +421,7 @@ describe('age and date of birth', () => {
   it('shows the age in the sidebar and in the saved chart', async () => {
     setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
-    await pickUser(u, 'Demo Provider One')
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
     await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
     await u.click(await tab('Patient'))
@@ -462,8 +434,7 @@ describe('incident number', () => {
   it('comes from the server, is shown in the sidebar, and is the one that is saved', async () => {
     const server = setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
-    await pickUser(u, 'Demo Provider One')
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
     await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
     await waitFor(() => expect((screen.getByLabelText('Incident number') as HTMLInputElement).value).toBe('RSC-20261128-ABC201'))
@@ -479,8 +450,7 @@ describe('incident number', () => {
   it('is a different number for the next chart', async () => {
     setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
-    await pickUser(u, 'Demo Provider One')
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
     await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
     await u.click(await tab('Review'))
@@ -494,8 +464,7 @@ describe('incident number', () => {
   it('is left out of the chart when the server could not give one, so the server makes it at save', async () => {
     const server = setup({ numberFails: true })
     const u = user()
-    render(<ChartFormPage language="en" />)
-    await pickUser(u, 'Demo Provider One')
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
     await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
     await u.click(await tab('Review'))
@@ -509,8 +478,7 @@ describe('full chart box', () => {
   it('is always there, adds every optional section as a tab, and requires nothing more', async () => {
     const server = setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
-    await pickUser(u, 'Demo Provider One')
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
     await u.click(await screen.findByRole('button', { name: 'Trauma' }))
     const names = () => screen.getAllByRole('tab').map((t) => t.textContent)
@@ -531,7 +499,7 @@ describe('call screen details', () => {
   it('shows each type only the natures it can use', async () => {
     setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u, 'Ambulance')
     expect(await screen.findByRole('button', { name: 'Trauma' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /B\/P check/ })).toBeNull()
@@ -544,7 +512,7 @@ describe('call screen details', () => {
   it('opens on a screen of its own with no tabs, and Back returns to it', async () => {
     setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     expect(await screen.findByRole('button', { name: 'Ambulance' })).toBeInTheDocument()
     expect(screen.queryAllByRole('tab')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
@@ -558,7 +526,7 @@ describe('call screen details', () => {
   it('starts with only the clinic / ambulance choice, and fills the incident number itself', async () => {
     const server = setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
     const incident = screen.getByLabelText('Incident number') as HTMLInputElement
     await waitFor(() => expect(incident.value).toBe('RSC-20261128-ABC201'))
@@ -573,7 +541,7 @@ describe('call screen details', () => {
   it('shows only what an AMA chart needs', async () => {
     setup()
     const u = user()
-    render(<ChartFormPage language="en" />)
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
     await chooseType(u)
     await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
     expect(screen.getByRole('checkbox', { name: /Transport Patient/ })).toBeInTheDocument()

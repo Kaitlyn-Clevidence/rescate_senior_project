@@ -99,7 +99,10 @@ export function SetupPage ({token}: {token: string | null}) {
         {!token && <Alert severity="error">{text.errors.missingLink}</Alert>}
 
         {token && isDone && (
-          <Alert severity="success" role="status">{text.doneBody}</Alert>
+          <>
+            <Alert severity="success" role="status">{text.doneBody}</Alert>
+            <Button href="/" variant="contained" sx={{ mt: 2 }}>{text.signIn}</Button>
+          </>
         )}
 
         {token && !isDone && (

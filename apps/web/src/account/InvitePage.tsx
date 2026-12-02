@@ -4,7 +4,7 @@
 // P5: MVP
 // Purpose: the page an admin uses to invite a new user by email
 // The user gets a setup link (SetupPage.tsx)
-// No login check yet: anyone who opens /invite can send an invite
+// Only a signed-in admin can send an invite: the API answers 401 or 403 to anyone else
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { Alert, Box, Button, MenuItem, Paper, Stack, Switch, TextField, Typography } from '@mui/material'

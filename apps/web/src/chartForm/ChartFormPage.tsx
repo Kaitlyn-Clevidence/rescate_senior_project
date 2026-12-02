@@ -15,7 +15,7 @@ import { api, ApiError } from './api'
 import { formatAge, hasBirthDate } from './age'
 import { buildSubmission, emptyDraft, includedSections, type DraftState } from './chartState'
 import { copy } from './copy'
-import { clearDraft, loadDraft, loadUser, saveDraft, saveUser, type SavedDraft } from './draft'
+import { clearDraft, loadDraft, saveDraft, type SavedDraft } from './draft'
 import { FieldInput } from './FieldInput'
 import { issueText, issuesForStep, messagesByPath, stepForIssue, type StepId } from './issues'
 import { fieldLabel, sectionTitle } from './labels'
@@ -24,7 +24,7 @@ import { ResultView } from './ResultView'
 import { SectionForm } from './SectionForm'
 import { SummarySidebar } from './SummarySidebar'
 import type {
-  FieldDescriptions, FormDefinition, Issue, Language, Nature, StaffMember, SubmitResult, TraumaCause,
+  FieldDescriptions, FormDefinition, Issue, Language, Nature, Role, StaffMember, SubmitResult, TraumaCause,
 } from './types'
 
 // sections that have their own place in the flow, so they get no step of their own
@@ -46,14 +46,12 @@ function birthDateFirst<T>(entries: [string, T][]): [string, T][] {
   return at === -1 ? entries : [...rest.slice(0, at), birth, ...rest.slice(at)]
 }
 
-export function ChartFormPage({ language }: { language: Language }) {
+export function ChartFormPage({ language, role, userId }: { language: Language; role: Role; userId: number }) {
   const text = copy[language]
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [staff, setStaff] = useState<StaffMember[] | null>(null)
-  const [staffError, setStaffError] = useState<'off' | 'other' | null>(null)
-  const [userId, setUserId] = useState<number | null>(loadUser)
   const [state, setState] = useState<DraftState>(() => emptyDraft())
   const [fetchedDefinition, setDefinition] = useState<FormDefinition | null>(null)
   const [step, setStep] = useState<StepId>('type')
@@ -61,7 +59,7 @@ export function ChartFormPage({ language }: { language: Language }) {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<SubmitResult | null>(null)
-  const [found, setFound] = useState<SavedDraft | null>(loadDraft)
+  const [found, setFound] = useState<SavedDraft | null>(() => loadDraft(Date.now(), userId))
   const [touched, setTouched] = useState(false)
   const topRef = useRef<HTMLDivElement>(null)
 
@@ -75,12 +73,12 @@ export function ChartFormPage({ language }: { language: Language }) {
     return () => { cancelled = true }
   }, [attempt])
 
-  // ---- the demo staff list ----
+  // ---- the staff list, for the crew ----
   useEffect(() => {
     let cancelled = false
     api.staff().then(
-      (list) => { if (!cancelled) { setStaff(list); setStaffError(null) } },
-      (e: unknown) => { if (!cancelled) setStaffError(e instanceof ApiError && e.status === 403 ? 'off' : 'other') },
+      (list) => { if (!cancelled) setStaff(list) },
+      () => { /* no list: the crew picker says so */ },
     )
     return () => { cancelled = true }
   }, [attempt])
@@ -112,9 +110,8 @@ export function ChartFormPage({ language }: { language: Language }) {
 
   // ---- keep an unfinished chart on this device ----
   useEffect(() => {
-    if (touched && !result) saveDraft(state)
-  }, [state, touched, result])
-  useEffect(() => saveUser(userId), [userId])
+    if (touched && !result) saveDraft(state, Date.now(), userId)
+  }, [state, touched, result, userId])
 
   const update = useCallback((patch: Partial<DraftState>) => {
     setTouched(true)
@@ -122,7 +119,7 @@ export function ChartFormPage({ language }: { language: Language }) {
   }, [])
   const setSection = (key: string, value: unknown) => update({ sections: { ...state.sections, [key]: value } })
 
-  const me = staff?.find((s) => s.user_id === userId) ?? null
+  // Who is signed in comes from the session (App.tsx), never from a choice on this page
   const fieldsFor = (section: string) => loaded?.fields.sections[section]
   const messages = useMemo(() => messagesByPath(issues, language), [issues, language])
 
@@ -170,12 +167,11 @@ export function ChartFormPage({ language }: { language: Language }) {
   }
 
   async function submit() {
-    if (userId === null) { setSubmitError(text.errors.needUser); return }
     setSubmitting(true)
     setSubmitError(null)
     setIssues([])
     try {
-      const outcome = await api.submit(userId, buildSubmission(state, definition))
+      const outcome = await api.submit(buildSubmission(state, definition))
       clearDraft()
       setResult(outcome)
     } catch (e) {
@@ -185,11 +181,10 @@ export function ChartFormPage({ language }: { language: Language }) {
       } else if (e instanceof ApiError) {
         setSubmitError(
           e.status === 0 ? text.errors.network
-            : e.status === 403 && e.code === 'demo_mode_disabled' ? text.errors.demoOff
-              : e.status === 403 ? text.errors.forbidden
-                : e.status === 401 ? text.errors.needUser
-                  : e.status >= 500 ? text.errors.server
-                    : text.errors.generic,
+            : e.status === 403 ? text.errors.forbidden
+              : e.status === 401 ? text.errors.signedOut
+                : e.status >= 500 ? text.errors.server
+                  : text.errors.generic,
         )
       } else {
         setSubmitError(text.errors.generic)
@@ -555,9 +550,8 @@ export function ChartFormPage({ language }: { language: Language }) {
         </Alert>
       )}
       {submitError && <Alert severity="error">{submitError}</Alert>}
-      {me?.role === 'trainee' && <Alert severity="info">{text.review.practiceNote}</Alert>}
-      {me?.role === 'board' && <Alert severity="warning">{text.review.boardNote}</Alert>}
-      {userId === null && <Alert severity="warning">{text.review.needUser}</Alert>}
+      {role === 'trainee' && <Alert severity="info">{text.review.practiceNote}</Alert>}
+      {role === 'board' && <Alert severity="warning">{text.review.boardNote}</Alert>}
       <dl style={{ margin: 0 }}>
         <dt style={{ fontWeight: 600 }}>{text.call.nature}</dt>
         <dd style={{ margin: 0 }}>{loaded.natures.find((n) => n.code === state.nature)?.[language === 'es' ? 'label_es' : 'label_en'] ?? '—'}</dd>
@@ -569,7 +563,7 @@ export function ChartFormPage({ language }: { language: Language }) {
           variant="contained"
           size="large"
           onClick={submit}
-          disabled={submitting || userId === null || me?.role === 'board'}
+          disabled={submitting || role === 'board'}
         >
           {submitting ? text.review.submitting : text.review.submit}
         </Button>
@@ -622,19 +616,8 @@ export function ChartFormPage({ language }: { language: Language }) {
         </Alert>
       )}
 
-      <TextField
-        select
-        label={text.demo.whoAmI}
-        error={staffError === 'off'}
-        value={me ? me.user_id : ''}
-        onChange={(e) => setUserId(e.target.value === '' ? null : Number(e.target.value))}
-        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-      >
-        <MenuItem value="">{text.demo.pickOne}</MenuItem>
-        {(staff ?? []).map((s) => <MenuItem key={s.user_id} value={s.user_id}>{`${s.name ?? s.user_id} (${s.role})`}</MenuItem>)}
-      </TextField>
-      {me?.role === 'trainee' && <Alert severity="info">{text.demo.asTrainee}</Alert>}
-      {me?.role === 'board' && <Alert severity="warning">{text.demo.asBoard}</Alert>}
+      {role === 'trainee' && <Alert severity="info">{text.role.asTrainee}</Alert>}
+      {role === 'board' && <Alert severity="warning">{text.role.asBoard}</Alert>}
 
       <Box
         sx={{

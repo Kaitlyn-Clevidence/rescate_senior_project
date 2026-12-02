@@ -22,7 +22,7 @@ export interface InviteForm {
 
 export type SetupError = 'invalid_or_expired_link' | 'weak_password' | 'network_error' | 'unknown'
 export type SetupResult = {ok: true} | {ok: false; error: SetupError}
-export type InviteError = 'email_taken' | 'invalid_email' | 'network_error' | 'unknown'
+export type InviteError = 'email_taken' | 'invalid_email' | 'not_logged_in' | 'not_allowed' | 'network_error' | 'unknown'
 export type InviteResult = {ok: true; resent: boolean} | {ok: false; error: InviteError}
 
 export async function completeSetup(form: SetupForm): Promise<SetupResult> {
@@ -77,6 +77,13 @@ export async function sendInvite(form: InviteForm): Promise<InviteResult> {
     }
     if (response.status === 409) {
         return {ok: false, error: 'email_taken'}
+    }
+    // 401: nobody is signed in. 403: signed in, but not as an admin
+    if (response.status === 401) {
+        return {ok: false, error: 'not_logged_in'}
+    }
+    if (response.status === 403) {
+        return {ok: false, error: 'not_allowed'}
     }
     // 400 means the request didn't pass the routes checks
     if (response.status === 400) {

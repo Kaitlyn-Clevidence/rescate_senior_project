@@ -4,10 +4,12 @@
 // P5: MVP
 // Purpose: tests the web app using a fake API and localStorage; 
 
+import { useState } from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../src/App'
+import { AppContent } from '../src/App'
+import type { Session } from '../src/auth/api'
 
 const patient = {
   patient_id: 3,
@@ -21,6 +23,17 @@ const chart = {
   encounter_date: '2024-02-20T12:00:00.000Z',
   nature_of_call: 'Vehicle Accident',
   patient_name: 'Aidan Madonna',
+}
+
+// These tests are about the app once someone is signed in (the sign-in flow is in auth.test.tsx),
+// so they render AppContent with an admin session, who may use every page
+const adminSession: Session = {
+  user: { user_id: 1, email: 'admin@example.test', name: 'Test Admin', role: 'admin', language_preferred: 'en' },
+  permissions: ['chart.create', 'chart.view', 'chart.append', 'insights.view', 'user.invite', 'settings.manage'],
+}
+function App() {
+  const [language, setLanguage] = useState<'en' | 'es'>('en')
+  return <AppContent session={adminSession} language={language} onLanguageChange={setLanguage} onLogout={() => {}} />
 }
 
 const CACHE_KEY = 'rescate:last-record'
@@ -109,43 +122,12 @@ describe('navigation menus', () => {
     expect(navigation).toHaveAttribute('aria-hidden', 'true')
 
     await user.click(screen.getByRole('button', { name: 'Open account menu' }))
-    expect(screen.getByText('User Name')).toBeInTheDocument()
+    expect(screen.getByText('Test Admin')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#preferences')
-    expect(screen.getByRole('button', { name: 'Logout' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Logout' })).toBeEnabled()
 
     await user.click(navigationTrigger)
     await user.click(within(navigation).getByRole('button', { name: 'New Chart' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'New Chart' })).toBeInTheDocument()
-  })
-
-  it('shows a nonfunctional login preview and returns to the previous view', async () => {
-    const user = userEvent.setup()
-    mockRoutes({})
-    render(<App />)
-
-    await user.click(screen.getByRole('button', { name: 'Open account menu' }))
-    const requestCountBeforeLoginPreview = fetchMock.mock.calls.length
-    await user.click(screen.getByRole('button', { name: 'Login preview' }))
-
-    expect(screen.getByRole('heading', { name: 'Login' })).toBeInTheDocument()
-    expect(screen.getByText('Language')).toBeInTheDocument()
-    expect(screen.getByText('Español / English')).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledTimes(requestCountBeforeLoginPreview)
-
-    const languageSwitch = screen.getByRole('switch', { name: 'English / Español' })
-    await user.click(languageSwitch)
-    expect(screen.getByLabelText('Nombre de usuario')).toBeInTheDocument()
-    await user.click(languageSwitch)
-
-    await user.type(screen.getByRole('textbox', { name: 'Username' }), 'demo')
-    await user.type(screen.getByLabelText('Password'), 'not-a-real-password')
-    const requestCountBeforeSubmit = fetchMock.mock.calls.length
-    await user.click(screen.getByRole('button', { name: 'Sign In' }))
-
-    expect(screen.getByRole('status')).toHaveTextContent('no sign-in request was sent')
-    expect(fetchMock).toHaveBeenCalledTimes(requestCountBeforeSubmit)
-
-    await user.click(screen.getByRole('button', { name: 'Back to chart app' }))
     expect(screen.getByRole('heading', { level: 1, name: 'New Chart' })).toBeInTheDocument()
   })
 })

@@ -100,4 +100,20 @@ describe('InvitePage', {timeout: 15000}, () => {
 
     expect(await screen.findByText(/could not be reached/i)).toBeInTheDocument()
   })
+
+  it('asks for an admin sign-in when nobody is signed in (401)', async () => {
+    answer = async () => new Response(JSON.stringify({ error: 'unauthenticated' }), { status: 401 })
+    render(<InvitePage />)
+    await invite('new@example.com')
+
+    expect(await screen.findByText(/sign in as an admin first/i)).toBeInTheDocument()
+  })
+
+  it('says only an admin can invite when someone else is signed in (403)', async () => {
+    answer = async () => new Response(JSON.stringify({ error: 'forbidden' }), { status: 403 })
+    render(<InvitePage />)
+    await invite('new@example.com')
+
+    expect(await screen.findByText(/only an admin can invite/i)).toBeInTheDocument()
+  })
 })

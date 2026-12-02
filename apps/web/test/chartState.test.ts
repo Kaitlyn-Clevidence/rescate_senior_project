@@ -6,7 +6,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { buildSubmission, cleanObject, emptyDraft, includedSections, localDateTimeValue } from '../src/chartForm/chartState'
-import { DRAFT_KEY, DRAFT_TTL, clearDraft, loadDraft, loadUser, saveDraft, saveUser } from '../src/chartForm/draft'
+import { DRAFT_KEY, DRAFT_TTL, clearDraft, dropDraftOfOtherUser, loadDraft, saveDraft } from '../src/chartForm/draft'
 import { issueText, issuesForStep, messagesByPath, stepForIssue } from '../src/chartForm/issues'
 import type { FormDefinition } from '../src/chartForm/types'
 
@@ -179,19 +179,32 @@ describe('draft storage', () => {
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
   })
 
+  it('only offers a draft to the user who typed it, and removes it for anyone else', () => {
+    saveDraft(emptyDraft(), 1000, 7)
+
+    expect(loadDraft(2000, 7)).not.toBeNull()
+    expect(loadDraft(2000, 8)).toBeNull()
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
+  })
+
+  it('offers a draft saved before drafts had owners to whoever is signed in', () => {
+    saveDraft(emptyDraft(), 1000)
+
+    expect(loadDraft(2000, 7)).not.toBeNull()
+  })
+
+  it("dropDraftOfOtherUser removes only another user's draft", () => {
+    saveDraft(emptyDraft(), 1000, 7)
+    dropDraftOfOtherUser(7)
+    expect(localStorage.getItem(DRAFT_KEY)).not.toBeNull()
+
+    dropDraftOfOtherUser(8)
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
+  })
+
   it('clears a draft', () => {
     saveDraft(emptyDraft())
     clearDraft()
     expect(loadDraft()).toBeNull()
-  })
-
-  it('remembers the demo user, ignoring junk', () => {
-    expect(loadUser()).toBeNull()
-    saveUser(5)
-    expect(loadUser()).toBe(5)
-    localStorage.setItem('rescate:demo-user', 'abc')
-    expect(loadUser()).toBeNull()
-    saveUser(null)
-    expect(localStorage.getItem('rescate:demo-user')).toBeNull()
   })
 })
