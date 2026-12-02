@@ -20,7 +20,8 @@ import { createAddendumService } from "./services/AddendumService.js";
 import { createAttachmentRepository } from "./repositories/AttachmentRepository.js";
 import { createAttachmentService } from "./services/AttachmentService.js";
 import { createLocalStorage } from "./services/StorageService.js";
-
+import { createReportService } from "./services/ReportService.js";
+import { reportRoutes } from "./http/routes/reportRoutes.js";
 
 const SETUP_LINK_MINUTES = 60 * 24;
 
@@ -37,6 +38,7 @@ const charts = createChartRepository(db);
 const patients = createPatientRepository(db);
 const traumaCauses = createTraumaCauseRepository(db);
 const chartService = createChartService({ charts, patients, users, traumaCauses });
+//const reportService = createReportService({charts});
 const addendumRepository = createAddendumRepository(db);
 const addenda = createAddendumService(addendumRepository);
 const attachments = createAttachmentService(
@@ -44,6 +46,7 @@ const attachments = createAttachmentService(
   createAttachmentRepository(db),
   createLocalStorage(config.attachmentsDir)
 );
+
 
 const app = buildApp(
   { charts, patients },
