@@ -16,10 +16,7 @@ interface Props {
   t: Copy;
   locale: string;
 }
-
-/** Bar chart: average minutes for each phase of an ambulance call (Ambulance table). */
 export function AmbulanceAverageTime({ data, loading, t, locale }: Props) {
-  // The backend returns English phase names in a fixed order; translate by position.
   const labels = [...t.ambulance.phases];
   const values = data?.chart.values ?? [];
 

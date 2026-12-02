@@ -78,13 +78,10 @@ interface Props {
   data: NatureOfCallReport | undefined;
   loading: boolean;
   t: Copy;
-  /** BCP-47 tag used for number formatting. */
   locale: string;
 }
 
-/** Bar chart: call counts per nature of call (Chart table). */
 export function NatureOfCall({ data, loading, t, locale }: Props) {
-  // The backend labels blank values "Unspecified"; show the translated text instead.
   const labels = useMemo(
     () => (data?.chart.labels ?? []).map((l) => (l === "Unspecified" ? t.natureOfCall.unspecified : l)),
     [data, t],

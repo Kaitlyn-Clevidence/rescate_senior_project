@@ -17,7 +17,6 @@ interface Props {
   locale: string;
 }
 
-/** Headline total of patients checked in, plus a per-day breakdown (Clinic table). */
 export function TotalTraffic({ data, loading, t, locale }: Props) {
   const byDay = data?.byDay ?? [];
 

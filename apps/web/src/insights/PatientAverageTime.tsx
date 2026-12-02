@@ -17,7 +17,6 @@ interface Props {
   locale: string;
 }
 
-/** Line chart: average time from check-in to end of visit, per day (Clinic table). */
 export function PatientAverageTime({ data, loading, t, locale }: Props) {
   const points = data?.chart.points ?? [];
 
