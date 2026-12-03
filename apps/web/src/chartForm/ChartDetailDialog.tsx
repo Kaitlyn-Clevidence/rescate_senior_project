@@ -1,4 +1,4 @@
-// Author(s): Kaitlyn Clevidence
+// Author(s): Kaitlyn Clevidence, Isabel Sullivan
 // Started: 11-28-2026
 // P5: MVP
 // Purpose: a window that shows everything in one saved chart. The look-up page
@@ -11,6 +11,7 @@ import { api } from './api'
 import { copy } from './copy'
 import { ChartDetailView } from './ResultView'
 import type { ChartDetail, Language } from './types'
+import { ChartAddenda } from '../addenda/ChartAddenda'
 
 interface Props {
   chartId: number | null 
@@ -41,6 +42,7 @@ export function ChartDetailDialog({ chartId, language, onClose }: Props) {
         {!current && <Typography>{text.result.loadingChart}</Typography>}
         {current && current.chart === null && <Alert severity="warning">{text.result.couldNotLoad}</Alert>}
         {current?.chart && <ChartDetailView chart={current.chart} language={language} hideTitle />}
+        {current?.chart && <ChartAddenda chartId={current.chart.chart_id} language={language} />}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{text.buttons.close}</Button>
