@@ -52,12 +52,12 @@ const app = buildApp(
   { accounts, addenda, attachments, },
   { chartService, charts, users, traumaCauses, demoMode: config.demoMode }
 );
+await app.register(reportRoutes, { prefix: "/api/reports", reportService });
 if (config.demoMode) {
   app.log.warn("DEMO_MODE is ON: the X-Demo-User header is accepted as the logged-in user. Use fake data only.");
 }
 try {
   await app.listen({ port: config.port, host: "127.0.0.1" });
-  await app.register(reportRoutes, { prefix: "/api/reports", reportService });
 } catch (error) {
   app.log.error(error);
   await db.destroy();
