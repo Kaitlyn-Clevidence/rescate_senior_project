@@ -1,0 +1,297 @@
+// Author(s): Sophia Koshy
+// Start date: 2026-12-02
+// Last updated: 2026-12-02
+// P5: MVP
+// Purpose: Settings page for admins to manage users, including changing roles and removing users. 
+
+// LATER: add FormDefinitionService.addField so admin can add new fields to the form.
+// The page is not yet fully functional; the "Edit" button will eventually lead to a change-password page (different from SetupPage).
+
+import { useEffect, useState } from "react";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Container,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  MenuItem,
+  Paper,
+  Select,
+  Snackbar,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { ApiError, changeRole, listUsers, removeUser, ROLES, type AdminUser, type Role, type UserStatus } from "./api";
+import { copy, DEFAULT_LANGUAGE, LANGUAGES, type Copy, type Language } from "./copy";
+
+const CHANGE_PASSWORD_PATH = "/change-password";
+const INVITE_PATH = "/invite";
+
+const STATUS_COLOR: Record<UserStatus, "success" | "warning" | "default"> = {
+  active: "success",
+  invited: "warning",
+  terminated: "default",
+};
+
+type Notice = { severity: "success" | "error"; message: string };
+
+function messageFor(error: unknown, t: Copy): string {
+  if (error instanceof ApiError) {
+    switch (error.code) {
+      case "unauthorized":
+        return t.errors.unauthorized;
+      case "forbidden":
+        return t.errors.forbidden;
+      case "not_found":
+        return t.errors.notFound;
+      case "cannot_modify_self":
+        return t.errors.cannotModifySelf;
+      case "network":
+        return t.errors.network;
+    }
+  }
+  return t.errors.generic;
+}
+
+export default function AdminSettingsPage() {
+  const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<AdminUser | null>(null);
+
+  const t = copy[language];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(null);
+
+    listUsers(controller.signal)
+      .then((list) => {
+        setUsers(list);
+        setLoading(false);
+      })
+      .catch((err: Error) => {
+        if (err.name === "AbortError") return;
+        setLoadError(err);
+        setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  function markBusy(userId: number, on: boolean) {
+    setBusy((previous) => {
+      const next = new Set(previous);
+      if (on) next.add(userId);
+      else next.delete(userId);
+      return next;
+    });
+  }
+
+  function fail(error: unknown) {
+    setNotice({ severity: "error", message: messageFor(error, t) });
+    if (error instanceof ApiError && error.code === "not_found") setReloadKey((k) => k + 1);
+  }
+
+  async function handleRoleChange(user: AdminUser, role: Role) {
+    if (role === user.role) return;
+    markBusy(user.user_id, true);
+    try {
+      await changeRole(user.user_id, role);
+      setUsers((list) => list.map((u) => (u.user_id === user.user_id ? { ...u, role } : u)));
+      setNotice({ severity: "success", message: t.notices.roleChanged(user.name ?? user.email, t.roles[role]) });
+    } catch (error) {
+      fail(error);
+    } finally {
+      markBusy(user.user_id, false);
+    }
+  }
+
+  async function confirmRemove() {
+    const user = pendingRemove;
+    if (!user) return;
+    setPendingRemove(null);
+    markBusy(user.user_id, true);
+    try {
+      await removeUser(user.user_id);
+      setUsers((list) => list.map((u) => (u.user_id === user.user_id ? { ...u, status: "terminated" } : u)));
+      setNotice({ severity: "success", message: t.notices.removed(user.name ?? user.email) });
+    } catch (error) {
+      fail(error);
+    } finally {
+      markBusy(user.user_id, false);
+    }
+  }
+
+  return (
+    <Container maxWidth="lg" sx={{ py: 3 }}>
+      <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 3, justifyContent: "space-between" }}>
+        <Box>
+          <Typography variant="h4" component="h1">
+            {t.title}
+          </Typography>
+          <Typography color="text.secondary">{t.subtitle}</Typography>
+        </Box>
+
+        <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+          <TextField
+            select
+            size="small"
+            label={t.language.label}
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as Language)}
+            sx={{ minWidth: 120 }}
+          >
+            {LANGUAGES.map((l) => (
+              <MenuItem key={l} value={l}>
+                {t.language[l]}
+              </MenuItem>
+            ))}
+          </TextField>
+          <Button variant="contained" href={INVITE_PATH}>
+            {t.inviteButton}
+          </Button>
+        </Stack>
+      </Stack>
+
+      {loadError !== null && (
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" size="small" onClick={() => setReloadKey((k) => k + 1)}>
+              {t.errors.retry}
+            </Button>
+          }
+        >
+          {messageFor(loadError, t)}
+        </Alert>
+      )}
+
+      {loading && (
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", py: 4 }}>
+          <CircularProgress size={20} />
+          <Typography color="text.secondary">{t.table.loading}</Typography>
+        </Stack>
+      )}
+
+      {!loading && loadError === null && users.length === 0 && (
+        <Typography color="text.secondary">{t.table.empty}</Typography>
+      )}
+
+      {!loading && users.length > 0 && (
+        <TableContainer component={Paper} variant="outlined">
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell>{t.table.name}</TableCell>
+                <TableCell>{t.table.email}</TableCell>
+                <TableCell>{t.table.role}</TableCell>
+                <TableCell>{t.table.status}</TableCell>
+                <TableCell align="right">{t.table.actions}</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {users.map((u) => {
+                const who = u.name ?? u.email;
+                const terminated = u.status === "terminated";
+                const rowBusy = busy.has(u.user_id);
+                return (
+                  <TableRow key={u.user_id} hover>
+                    <TableCell>
+                      {u.name ?? (
+                        <Typography component="span" color="text.secondary">
+                          {t.table.pending}
+                        </Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>{u.email}</TableCell>
+                    <TableCell>
+                      <Select
+                        size="small"
+                        value={u.role}
+                        disabled={terminated || rowBusy}
+                        onChange={(e) => void handleRoleChange(u, e.target.value as Role)}
+                        SelectDisplayProps={{ "aria-label": t.table.roleFor(who) }}
+                        sx={{ minWidth: 140 }}
+                      >
+                        {ROLES.map((r) => (
+                          <MenuItem key={r} value={r}>
+                            {t.roles[r]}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </TableCell>
+                    <TableCell>
+                      <Chip size="small" color={STATUS_COLOR[u.status]} label={t.statuses[u.status]} />
+                    </TableCell>
+                    <TableCell align="right">
+                      <Button
+                        size="small"
+                        href={`${CHANGE_PASSWORD_PATH}?userId=${u.user_id}`}
+                        disabled={terminated}
+                        aria-label={t.actions.editFor(who)}
+                      >
+                        {t.actions.edit}
+                      </Button>
+                      <Button
+                        size="small"
+                        color="error"
+                        disabled={terminated || rowBusy}
+                        onClick={() => setPendingRemove(u)}
+                        aria-label={t.actions.removeFor(who)}
+                      >
+                        {t.actions.remove}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+
+      <Dialog open={pendingRemove !== null} onClose={() => setPendingRemove(null)}>
+        <DialogTitle>{t.removeDialog.title}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {pendingRemove ? t.removeDialog.body(pendingRemove.name ?? pendingRemove.email) : ""}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPendingRemove(null)}>{t.removeDialog.cancel}</Button>
+          <Button color="error" variant="contained" onClick={() => void confirmRemove()}>
+            {t.removeDialog.confirm}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {notice && (
+        <Snackbar open autoHideDuration={6000} onClose={() => setNotice(null)}>
+          <Alert severity={notice.severity} onClose={() => setNotice(null)}>
+            {notice.message}
+          </Alert>
+        </Snackbar>
+      )}
+    </Container>
+  );
+}

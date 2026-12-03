@@ -1,11 +1,12 @@
-// Author(s): Isabel Sullivan, Kaitlyn Clevidence
+// Author(s): Isabel Sullivan, Kaitlyn Clevidence, Sophia Koshy
 // Start date: 2026-11-12
-// Last updated: 2026-11-28
+// Last updated: 2026-12-02
 // P5: MVP
 // Purpose: data layer repository for the users and user_tokens tables;
 // saves invited users, finds users by email, stores and uses up
 // single-use setup/reset tokens (issue #12, FR1, FR3, FR4), and looks up
 // staff members for crew/provider selection
+// added admin settings to list users, change roles, and change status
 
 import type { Kysely } from "kysely";
 import type { Database, Role } from "../db/types.js";
@@ -70,6 +71,11 @@ export interface UserRepository {
     findByIds(userIds: number[]): Promise<StaffMember[]>;
     listActive(role?: Role): Promise<StaffMember[]>;
     listProviders(): Promise<StaffMember[]>;
+
+    // --- admin settings ---
+    listAll(): Promise<User[]>;
+    updateRole(userId: number, role: Role): Promise<void>;
+    setActive(userId: number, isActive: boolean): Promise<void>;
 }
 
 const userColumns = ["user_id", "email", "name", "username", "role", "language_preferred", "is_active", "password_set_at"] as const;
@@ -191,5 +197,29 @@ export function createUserRepository(db: Kysely<Database>): UserRepository {
 
         listActive,
         listProviders: () => listActive("provider"),
+
+        listAll: () =>
+            db
+                .selectFrom("users")
+                .select(userColumns)
+                .orderBy("name")
+                .orderBy("email")
+                .execute(),
+
+        updateRole: async (userId, role) => {
+            await db
+                .updateTable("users")
+                .set({ role })
+                .where("user_id", "=", userId)
+                .execute();
+        },
+
+        setActive: async (userId, isActive) => {
+            await db
+                .updateTable("users")
+                .set({ is_active: isActive ? 1 : 0 })
+                .where("user_id", "=", userId)
+                .execute();
+        },
     };
 }

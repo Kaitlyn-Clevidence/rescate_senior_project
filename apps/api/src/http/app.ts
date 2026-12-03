@@ -13,6 +13,7 @@ import type { AddendumService } from "../services/AddendumService.js"
 import type { AttachmentService } from "../services/AttachmentService.js";
 import { registerAttachmentRoutes } from "./routes/attachments.js";
 import { registerAddendumRoutes } from "./routes/addenda.js"
+import { registerAdminRoutes, demoActorId } from "./routes/admin.js";
 import type { AccountService } from "../services/AccountService.js"
 import { registerAccountRoutes } from "./routes/accounts.js";
 import { config } from "../config/index.js";
@@ -137,6 +138,11 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
   }
   if(services.accounts){
     registerAccountRoutes(app, services.accounts);
+    registerAdminRoutes(app, {
+      accounts: services.accounts,
+      // No real login exists yet, so the demo header is the only way to say who is asking.
+      getActorId: formRoutes?.demoMode ? demoActorId : () => undefined,
+    });
   }
   if (formRoutes) registerChartFormRoutes(app, formRoutes);
 
