@@ -20,7 +20,8 @@ import { createAddendumService } from "./services/AddendumService.js";
 import { createAttachmentRepository } from "./repositories/AttachmentRepository.js";
 import { createAttachmentService } from "./services/AttachmentService.js";
 import { createLocalStorage } from "./services/StorageService.js";
-
+import { createReportService } from "./services/ReportService.js";
+import { reportRoutes } from "./http/routes/reportRoutes.js";
 
 const SETUP_LINK_MINUTES = 60 * 24;
 
@@ -34,6 +35,7 @@ const accounts = createAccountService(users, mail, {
 });
 
 const charts = createChartRepository(db);
+const reportService = createReportService({ chartRepository: charts });
 const patients = createPatientRepository(db);
 const traumaCauses = createTraumaCauseRepository(db);
 const chartService = createChartService({ charts, patients, users, traumaCauses });
@@ -50,6 +52,7 @@ const app = buildApp(
   { accounts, addenda, attachments, },
   { chartService, charts, users, traumaCauses, demoMode: config.demoMode }
 );
+await app.register(reportRoutes, { prefix: "/reports", reportService });
 if (config.demoMode) {
   app.log.warn("DEMO_MODE is ON: the X-Demo-User header is accepted as the logged-in user. Use fake data only.");
 }
