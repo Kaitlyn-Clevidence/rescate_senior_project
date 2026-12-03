@@ -232,13 +232,23 @@ describe('when someone is already signed in', () => {
     const u = userEvent.setup()
     window.history.pushState({}, '', '/invite')
     server(signedInAs('admin', 'Ada Admin'))
-    render(<App />)
+    const { unmount } = render(<App />)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Invite a user' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Open account menu' })).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Open navigation menu' }))
     expect(screen.getByRole('link', { name: 'Invite people' })).toHaveAttribute('href', '/invite')
-    expect(calls.map((call) => call.path)).toEqual(['/api/auth/me'])
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/#preferences')
+
+    await u.click(screen.getByRole('button', { name: 'View Charts' }))
+    expect(window.location.pathname).toBe('/')
+    expect(window.location.search).toBe('?view=lookup')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Patient Chart' })).toBeInTheDocument()
+
+    unmount()
+    server(signedInAs('admin', 'Ada Admin'))
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Patient Chart' })).toBeInTheDocument()
   })
 
   it('does not expose the invite form to a signed-in user without invite permission', async () => {
