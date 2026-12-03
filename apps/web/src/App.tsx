@@ -5,28 +5,34 @@
 // Purpose: main entry point for the web app; 
 // handles the UI and fetches data from the API
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Box, Button, CardActionArea, Paper, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Alert, Box, Button, CardActionArea, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material'
 import { ChartDetailDialog } from './chartForm/ChartDetailDialog'
 import { ChartFormPage } from './chartForm/ChartFormPage'
+import { fetchSession, login, logout, type Session } from './auth/api'
+import { CHART_CACHE_KEY, clearLocalData } from './auth/localData'
+import { dropDraftOfOtherUser } from './chartForm/draft'
+import { onUnauthorized, reportUnauthorized } from './auth/unauthorized'
+import LoginPage from './LoginPage'
 import ThemeBridge from './theme/ThemeBridge'
+import { useThemePreference, type ThemePreference } from './theme/useThemePreference'
+import { NavBar } from './NavBar'
+import { useAppMenus } from './AppMenus'
+import { inviteCopy } from './account/copy'
+import { copy as insightsCopy } from './insights/copy'
+import './App.css'
+
+const InvitePage = lazy(() =>
+  import('./account/InvitePage').then((module) => ({ default: module.InvitePage })),
+)
+// Loaded only when opened: the chart libraries are large
+const DashboardPage = lazy(() => import('./insights/DashboardPage'))
 
 type Record_ = Record<string, unknown>
 type Language = 'en' | 'es'
 type Lookup = 'patients' | 'charts'
-type Theme = 'system' | 'light' | 'dark'
-type View = 'lookup' | 'chart'
+type View = 'lookup' | 'chart' | 'invite' | 'insights' | 'none'
 
-const THEME_KEY = 'rescate:theme'
-
-function readTheme(): Theme {
-  try {
-    const saved = localStorage.getItem(THEME_KEY)
-    return saved === 'light' || saved === 'dark' ? saved : 'system'
-  } catch {
-    return 'system'
-  }
-}
 type CachedChart = {
   patient: Record_
   charts: Record_[]
@@ -35,7 +41,6 @@ type CachedChart = {
   savedAt: number
 }
 
-const CHART_CACHE_KEY = 'rescate:last-record'
 const CHART_CACHE_TTL = 30 * 60 * 1000
 
 const copy = {
@@ -48,12 +53,6 @@ const copy = {
     unableToLoad: 'Unable to load the patient chart',
     restored: 'Showing the saved chart while you reconnect.',
     saved: 'Chart saved on this device. It will be discarded after 30 minutes away.',
-    english: 'English',
-    spanish: 'Español',
-    themeLabel: 'Theme',
-    themeSystem: 'Auto',
-    themeLight: 'Light',
-    themeDark: 'Dark',
     lookupBy: 'Look up by',
     patientNumber: 'Patient number',
     chartNumber: 'Chart number',
@@ -61,6 +60,8 @@ const copy = {
     notFound: 'No record found with that number',
     chartsHeading: 'Charts',
     noCharts: 'This patient has no charts yet.',
+    newChart: 'New Chart',
+    noAccess: 'There are no pages for your role here yet.',
     openHint: 'Click a chart to see all of its details.',
     seeDetails: 'See details',
     openChart: 'Open chart',
@@ -74,12 +75,6 @@ const copy = {
     unableToLoad: 'No se pudo cargar el expediente del paciente',
     restored: 'Se muestra el expediente guardado mientras se reconecta.',
     saved: 'Expediente guardado en este dispositivo. Se eliminará después de 30 minutos de ausencia.',
-    english: 'English',
-    spanish: 'Español',
-    themeLabel: 'Tema',
-    themeSystem: 'Auto',
-    themeLight: 'Claro',
-    themeDark: 'Oscuro',
     lookupBy: 'Buscar por',
     patientNumber: 'Número de paciente',
     chartNumber: 'Número de expediente',
@@ -87,6 +82,8 @@ const copy = {
     notFound: 'No se encontró ningún registro con ese número',
     chartsHeading: 'Expedientes',
     noCharts: 'Este paciente aún no tiene expedientes.',
+    newChart: 'Nuevo expediente',
+    noAccess: 'Todavía no hay páginas para su rol aquí.',
     openHint: 'Haga clic en un expediente para ver todos sus detalles.',
     seeDetails: 'Ver detalles',
     openChart: 'Abrir expediente',
@@ -176,9 +173,23 @@ function discardCachedChart() {
   }
 }
 
-function App() {
+// A 401 means the session ended (or never existed): tell the app once, in one place
+function checkSignedIn(response: Response): Response {
+  if (response.status === 401) reportUnauthorized()
+  return response
+}
+
+interface AppContentProps {
+  session: Session
+  language: Language
+  onLanguageChange: (language: Language) => void
+  theme: ThemePreference
+  onThemeChange: (theme: ThemePreference) => void
+  onLogout: () => void
+}
+
+export function AppContent({ session, language, onLanguageChange, theme, onThemeChange, onLogout }: AppContentProps) {
   const [initialCache] = useState<CachedChart | null>(readCachedChart)
-  const [language, setLanguage] = useState<Language>('en')
   const [patient, setPatient] = useState<Record_ | null>(
     initialCache?.patient ?? null,
   )
@@ -194,27 +205,29 @@ function App() {
     initialCache?.lookup ?? null,
   )
   const text = copy[language]
-  const [theme, setTheme] = useState<Theme>(readTheme)
-  const [view, setView] = useState<View>('lookup')
-  const [openChartId, setOpenChartId] = useState<number | null>(null)
-
-  useEffect(() => {
-    const root = document.documentElement
-    if (theme === 'system') root.removeAttribute('data-theme')
-    else root.setAttribute('data-theme', theme)
-
-    try {
-      if (theme === 'system') localStorage.removeItem(THEME_KEY)
-      else localStorage.setItem(THEME_KEY, theme)
-    } catch {
-      // storage unavailable (private browsing); the choice won't persist
+  // Land on the first page this role may use
+  const [view, setView] = useState<View>(() => {
+    if (window.location.pathname === '/invite') {
+      return session.permissions.includes('user.invite') ? 'invite' : 'none'
     }
-  }, [theme])
+    const requestedView = new URLSearchParams(window.location.search).get('view')
+    if (requestedView === 'chart' && session.permissions.includes('chart.create')) return 'chart'
+    if (requestedView === 'lookup' && session.permissions.includes('chart.view')) return 'lookup'
+    if (requestedView === 'insights' && session.permissions.includes('insights.view')) return 'insights'
+    return session.permissions.includes('chart.create') ? 'chart'
+      : session.permissions.includes('chart.view') ? 'lookup'
+      : session.permissions.includes('insights.view') ? 'insights' : 'none'
+  })
+  const menus = useAppMenus({ session, language, onLogout, onSelectView: setView })
+  const [openChartId, setOpenChartId] = useState<number | null>(null)
+  const pageTitle = view === 'invite' ? inviteCopy[language].title
+    : view === 'insights' ? insightsCopy[language].title
+    : view === 'chart' ? text.newChart : view === 'none' ? 'Rescate de San Carlos' : text.chart
 
   useEffect(() => {
     document.documentElement.lang = language
-    document.title = text.chart
-  }, [language, text.chart])
+    document.title = pageTitle
+  }, [language, pageTitle])
 
   const scheduleCacheExpiry = useCallback((savedAt: number) => {
     if (cacheTimer.current) clearTimeout(cacheTimer.current)
@@ -257,8 +270,8 @@ function App() {
 
       if (lookup === 'patients') {
         const [patientRes, chartsRes] = await Promise.all([
-          fetch(`/api/patients/${id}`),
-          fetch(`/api/patients/${id}/charts`),
+          fetch(`/api/patients/${id}`).then(checkSignedIn),
+          fetch(`/api/patients/${id}/charts`).then(checkSignedIn),
         ])
         if (patientRes.status === 404) throw new Error(text.notFound)
         if (!patientRes.ok) throw new Error(`Request failed (${patientRes.status})`)
@@ -279,7 +292,7 @@ function App() {
         next = patientData as Record_
         nextCharts = chartsData as Record_[]
       } else {
-        const response = await fetch(`/api/charts/${id}`)
+        const response = checkSignedIn(await fetch(`/api/charts/${id}`))
 
         if (response.status === 404) throw new Error(text.notFound)
         if (!response.ok) throw new Error(`Request failed (${response.status})`)
@@ -324,55 +337,36 @@ function App() {
 
   return (
     <ThemeBridge>
+      <div className="app-shell">
+      <NavBar
+        language={language}
+        onLanguageChange={onLanguageChange}
+        theme={theme}
+        onThemeChange={onThemeChange}
+        navigation={menus.navigation}
+        account={menus.account}
+      />
       <Box
         component="main"
-        sx={{ width: 'min(100% - 2rem, 920px)', mx: 'auto', py: { xs: 3, sm: 'clamp(1.5rem, 8vw, 5rem)' } }}
+        sx={{
+          width: view === 'invite' ? 'min(100% - 2rem, 520px)'
+            : view === 'insights' ? 'min(100% - 2rem, 1400px)' : 'min(100% - 2rem, 920px)',
+          mx: 'auto',
+          py: { xs: 3, sm: 'clamp(1.5rem, 8vw, 5rem)' },
+        }}
       >
-        <Stack
-          component="nav"
-          aria-label="Language"
-          direction="row"
-          sx={{ justifyContent: 'flex-end', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: { xs: 4, sm: 6 } }}
-        >
-          <Stack direction="row" sx={{ alignItems: 'center' }}>
-            <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>EN</Typography>
-            <Switch
-              checked={language === 'es'}
-              onChange={() => setLanguage(language === 'en' ? 'es' : 'en')}
-              slotProps={{
-                input: {
-                  'aria-label': `${text.english} / ${text.spanish}`,
-                  'aria-checked': language === 'es',
-                },
-              }}
-            />
-            <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>ES</Typography>
-          </Stack>
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            value={theme}
-            onChange={(_, next: Theme | null) => next && setTheme(next)}
-            aria-label={text.themeLabel}
-          >
-            {(['system', 'light', 'dark'] as const).map((option) => (
-              <ToggleButton key={option} value={option} sx={{ minHeight: 36, px: 1.5 }}>
-                {option === 'system' ? text.themeSystem : option === 'light' ? text.themeLight : text.themeDark}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-        </Stack>
+        {view !== 'invite' && view !== 'insights' && (
+          <Box component="header" sx={{ mb: 4 }}>
+            <Typography variant="overline" component="p" color="primary" sx={{ fontWeight: 700, letterSpacing: '0.12em', m: 0, mb: 1 }}>
+              Rescate de San Carlos
+            </Typography>
+            <Typography variant="h2" component="h1" sx={{ fontWeight: 800, fontSize: 'clamp(2.5rem, 7vw, 4.5rem)', lineHeight: 1 }}>
+              {view === 'chart' ? text.newChart : view === 'none' ? 'Rescate de San Carlos' : text.chart}
+            </Typography>
+          </Box>
+        )}
 
-        <Box component="header" sx={{ mb: 4 }}>
-          <Typography variant="overline" component="p" color="primary" sx={{ fontWeight: 700, letterSpacing: '0.12em', m: 0, mb: 1 }}>
-            Rescate de San Carlos
-          </Typography>
-          <Typography variant="h2" component="h1" sx={{ fontWeight: 800, fontSize: 'clamp(2.5rem, 7vw, 4.5rem)', lineHeight: 1 }}>
-            {text.chart}
-          </Typography>
-        </Box>
-
-        <ToggleButtonGroup
+        {/* <ToggleButtonGroup
           exclusive
           size="small"
           value={view}
@@ -382,11 +376,37 @@ function App() {
         >
           <ToggleButton value="lookup">{language === 'es' ? 'Buscar' : 'Look up'}</ToggleButton>
           <ToggleButton value="chart">{language === 'es' ? 'Nuevo expediente' : 'New chart'}</ToggleButton>
-        </ToggleButtonGroup>
+        </ToggleButtonGroup> */}
 
         <ChartDetailDialog chartId={openChartId} language={language} onClose={() => setOpenChartId(null)} />
 
-        {view === 'chart' && <ChartFormPage language={language} />}
+        {view === 'invite' && (
+          <Suspense
+            fallback={
+              <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '10rem' }}>
+                <CircularProgress aria-label={text.loading} />
+              </Box>
+            }
+          >
+            <InvitePage language={language} />
+          </Suspense>
+        )}
+
+        {view === 'insights' && (
+          <Suspense
+            fallback={
+              <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '10rem' }}>
+                <CircularProgress aria-label={text.loading} />
+              </Box>
+            }
+          >
+            <DashboardPage language={language} />
+          </Suspense>
+        )}
+
+        {view === 'chart' && <ChartFormPage language={language} role={session.user.role} userId={session.user.user_id} />}
+
+        {view === 'none' && <Alert severity="info">{text.noAccess}</Alert>}
 
         {view === 'lookup' && (
           <>
@@ -415,6 +435,7 @@ function App() {
             </Stack>
 
             <Paper
+              id="chart-results"
               component="section"
               variant="outlined"
               aria-busy={isLoading}
@@ -464,8 +485,90 @@ function App() {
           </>
         )}
       </Box>
+      </div>
     </ThemeBridge>
   )
 }
 
-export default App
+// Decides what to show: the sign-in page, a short check while the server is
+// asked who is logged in, or the app. Keeps the language so both share it.
+export default function App() {
+  const [language, setLanguage] = useState<Language>('en')
+  const { theme, setTheme } = useThemePreference()
+  // undefined: still asking the server. null: nobody is signed in.
+  const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [sessionEnded, setSessionEnded] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchSession().then((found) => { if (!cancelled) setSession(found) })
+    return () => { cancelled = true }
+  }, [])
+
+  // An unfinished chart left on this device by someone else is removed, not offered
+  const signedInUserId = session?.user.user_id
+  useEffect(() => {
+    if (signedInUserId !== undefined) dropDraftOfOtherUser(signedInUserId)
+  }, [signedInUserId])
+
+  // Any 401 from anywhere in the app: forget the user and what was cached for them
+  useEffect(() => onUnauthorized(() => {
+    clearLocalData()
+    setSession(null)
+    setSessionEnded(true)
+  }), [])
+
+  async function handleLogin(email: string, password: string) {
+    const result = await login(email, password)
+    if (result.ok) {
+      setSessionEnded(false)
+      setSession(result.session)
+    }
+    return result
+  }
+
+  async function handleLogout() {
+    await logout()
+    clearLocalData()
+    setSessionEnded(false)
+    setSession(null)
+  }
+
+  if (session === undefined) {
+    return (
+      <ThemeBridge>
+        <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '60vh' }}>
+          <CircularProgress aria-label={copy[language].loading} />
+        </Box>
+      </ThemeBridge>
+    )
+  }
+
+  if (session === null) {
+    return (
+      <ThemeBridge>
+        <LoginPage
+          language={language}
+          onLanguageChange={setLanguage}
+          theme={theme}
+          onThemeChange={setTheme}
+          onLogin={handleLogin}
+          sessionEnded={sessionEnded}
+        />
+      </ThemeBridge>
+    )
+  }
+
+  // key: a different user starts with a clean page, never the last user's search
+  return (
+    <AppContent
+      key={session.user.user_id}
+      session={session}
+      language={language}
+      onLanguageChange={setLanguage}
+      theme={theme}
+      onThemeChange={setTheme}
+      onLogout={handleLogout}
+    />
+  )
+}

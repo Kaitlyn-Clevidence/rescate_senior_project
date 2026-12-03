@@ -32,8 +32,11 @@ function defaultRange(): { start: Dayjs; end: Dayjs } {
   return { start: end.subtract(6, "day"), end };
 }
 
-export default function Dashboard() {
-  const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
+// Inside the app shell, the shell's language switch drives the page and the
+// page's own language picker is hidden.
+export default function Dashboard({ language: shellLanguage }: { language?: Language } = {}) {
+  const [ownLanguage, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
+  const language = shellLanguage ?? ownLanguage;
   const [{ start, end }, setRange] = useState(defaultRange);
   const [report, setReport] = useState<DashboardReport | undefined>();
   const [loading, setLoading] = useState(true);
@@ -105,20 +108,22 @@ export default function Dashboard() {
             <Button variant="text" onClick={reset}>
               {t.filters.reset}
             </Button>
-            <TextField
-              select
-              size="small"
-              label={t.language.label}
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as Language)}
-              sx={{ minWidth: 120 }}
-            >
-              {LANGUAGES.map((l) => (
-                <MenuItem key={l} value={l}>
-                  {t.language[l]}
-                </MenuItem>
-              ))}
-            </TextField>
+            {!shellLanguage && (
+              <TextField
+                select
+                size="small"
+                label={t.language.label}
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as Language)}
+                sx={{ minWidth: 120 }}
+              >
+                {LANGUAGES.map((l) => (
+                  <MenuItem key={l} value={l}>
+                    {t.language[l]}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
           </Stack>
         </Stack>
 

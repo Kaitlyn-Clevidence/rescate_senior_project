@@ -20,6 +20,10 @@ import { createAddendumService } from "./services/AddendumService.js";
 import { createAttachmentRepository } from "./repositories/AttachmentRepository.js";
 import { createAttachmentService } from "./services/AttachmentService.js";
 import { createLocalStorage } from "./services/StorageService.js";
+import { createAuditRepository } from "./repositories/AuditRepository.js";
+import { createAuthRepository } from "./repositories/AuthRepository.js";
+import { createSessionRepository } from "./repositories/SessionRepository.js";
+import { createAuthService } from "./services/AuthService.js";
 import { createReportService } from "./services/ReportService.js";
 import { reportRoutes } from "./http/routes/reportRoutes.js";
 
@@ -33,6 +37,17 @@ const accounts = createAccountService(users, mail, {
   appUrl: config.appUrl,
   setupLinkMinutes: SETUP_LINK_MINUTES,
 });
+const audit = createAuditRepository(db);
+const sessions = createSessionRepository(db);
+const auth = createAuthService(
+  { auth: createAuthRepository(db), sessions, audit },
+  {
+    idleMinutes: config.session.idleMinutes,
+    absoluteHours: config.session.absoluteHours,
+    maxFailedAttempts: 5,
+    lockMinutes: 15,
+  }
+);
 
 const charts = createChartRepository(db);
 const reportService = createReportService({ chartRepository: charts });
@@ -49,13 +64,12 @@ const attachments = createAttachmentService(
 
 const app = buildApp(
   { charts, patients },
-  { accounts, addenda, attachments, },
-  { chartService, charts, users, traumaCauses, demoMode: config.demoMode }
+  { accounts, addenda, attachments, auth},
+  { chartService, charts, users, traumaCauses }
 );
 await app.register(reportRoutes, { prefix: "/reports", reportService });
-if (config.demoMode) {
-  app.log.warn("DEMO_MODE is ON: the X-Demo-User header is accepted as the logged-in user. Use fake data only.");
-}
+await sessions.deleteExpired(new Date());
+setInterval(() => void sessions.deleteExpired(new Date()), 60 * 60 * 1000).unref();
 try {
   await app.listen({ port: config.port, host: "127.0.0.1" });
 } catch (error) {

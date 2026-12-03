@@ -18,6 +18,7 @@ export async function reportRoutes(app: FastifyInstance, opts: { reportService: 
   app.get<{ Querystring: DashboardQuery }>(
     "/dashboard",
     {
+      config: { permission: "insights.view" },
       // Malformed dates are rejected by Fastify with a 400 and a { message } body.
       schema: {
         querystring: {

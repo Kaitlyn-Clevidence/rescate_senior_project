@@ -14,7 +14,7 @@
 //  - narrative required; birth date or estimated age required
 //  - the sections the registry requires for this call type and nature
 //  - consent or AMA; an AMA needs a witness and has no care sections
-//  - a clinic chart needs a provider; an ambulance chart needs a crew of real users
+//  - a clinic chart needs a provider (an admin counts as one); an ambulance chart needs a crew of real users
 //  - a Trauma chart needs a trauma cause; ticked transport needs its five fields
 
 import {
@@ -275,7 +275,7 @@ export function createChartService(deps: ChartServiceDeps): ChartService {
     });
 
     // ---- crew: every member must be a real, active user; a clinic chart needs
-    // at least one provider (an AMA chart needs no crew at all, but any crew
+    // at least one provider, and an admin counts as one (an AMA chart needs no crew at all, but any crew
     // that is given is still checked, so a made-up user id is caught here and
     // not as a database error) ----
     const crew = sections.crew ?? [];
@@ -289,9 +289,9 @@ export function createChartService(deps: ChartServiceDeps): ChartService {
     if (!options.ama && callType === "clinic" && crew.length > 0) {
       const hasProvider = crew.some((c) => {
         const user = byId.get(c.user_id);
-        return user?.is_active && user.role === "provider";
+        return user?.is_active && (user.role === "provider" || user.role === "admin");
       });
-      if (!hasProvider) add("sections.crew", "provider_required", "A clinic chart needs at least one provider");
+      if (!hasProvider) add("sections.crew", "provider_required", "A clinic chart needs at least one provider or admin");
     }
 
     // ---- trauma cause: required for Trauma, and it must be a real, active one ----

@@ -1,4 +1,6 @@
 //  Author(s): Kaitlyn Clevidence, Isabel Sullivan
+//  Start date: 2026-11-01  
+//  Updated: 2026-12-01
 //  P5: MVP
 //  Purpose: Kysely types for every table in migrations 0001 to 0009, including
 //  the login and invite tables (user_tokens) from 0004. 0004 is from the
@@ -103,7 +105,6 @@ export interface VitalsTable {
   gcs_verbal: number | null;
   temperature: NullableDecimal;
   pain: number | null;
-  // added in 0005
   responsiveness: Responsiveness | null;
   rass: number | null; // -5 to +4
   mean_arterial_pressure: number | null;
@@ -128,11 +129,11 @@ export interface AttachmentsTable {
   chart_id: number;
   storage_key: string;
   file_type: string | null;
-  original_name: string | null; // added in 0009: name of the uploaded file
-  size_bytes: number | null;    // added in 0009
+  original_name: string | null; 
+  size_bytes: number | null;    
   uploaded_by: number | null;
   time_captured: Date | null;
-  uploaded_at: Generated<Date>; // added in 0009
+  uploaded_at: Generated<Date>; 
 }
 
 export interface ObstetricsTable {
@@ -150,7 +151,7 @@ export interface ObstetricsTable {
   feels_baby_moving: number | null;
   delivery_time: Date | null;
   placenta_delivered: number | null;
-  baby_sex: string | null; // CHAR(1)
+  baby_sex: string | null; 
   born: "alive" | "dead" | null;
   apgar_1min: number | null;
   apgar_5min: number | null;
@@ -215,7 +216,7 @@ export interface ChartFormsTable {
 
 export interface ChartCrewTable {
   crew_member_id: Generated<number>;
-  chart_id: number; // references charts.chart_id (changed from ambulance_calls in 0005)
+  chart_id: number; 
   user_id: number | null;
   name: string | null;
   role_on_call: string | null;
@@ -241,7 +242,7 @@ export interface MedicationsGivenTable {
   dose: NullableDecimal;
   unit: string | null;
   route: string | null;
-  is_infusion: Generated<number>; // added in 0005
+  is_infusion: Generated<number>;
   infusion_rate: NullableDecimal;
   infusion_rate_unit: string | null;
   infusion_stopped_at: Date | null;
@@ -249,7 +250,7 @@ export interface MedicationsGivenTable {
   given_by: number | null;
   ordered_by: string | null;
   results: string | null;
-  complications: string | null; // added in 0005
+  complications: string | null; 
 }
 
 export interface ProceduresPerformedTable {
@@ -258,7 +259,7 @@ export interface ProceduresPerformedTable {
   procedure_code: string;
   performed_at: Date;
   performed_by: number;
-  details: unknown | null; // JSON, shape depends on procedure_code
+  details: unknown | null; 
   notes: string | null;
 }
 
@@ -309,8 +310,6 @@ export interface ChartsV1ArchiveTable {
   archived_at: Generated<Date>;
 }
 
-// ---- 0005 ----
-// Searchable procedure list. New procedures are added as rows.
 export interface ProcedureCatalogTable {
   procedure_code: string;
   name_en: string;
@@ -318,11 +317,6 @@ export interface ProcedureCatalogTable {
   is_active: Generated<number>;
 }
 
-// ---- 0004 (on the 12-user-registration branch, not merged here yet) ----
-// Single-use setup/reset links. That migration also adds users.password_set_at
-// (the quarterly password change), invited_by, created_at and last_login_at,
-// and makes username, password_hash and name nullable; UsersTable above does
-// not have those yet. Rename or drop this type if the branch changes it.
 export interface UserTokensTable {
   token_id: Generated<number>;
   user_id: number;
@@ -332,9 +326,7 @@ export interface UserTokensTable {
   used_at: Date | null;
   created_at: Generated<Date>;
 }
-
-// ---- 0006 (draft) ----
-// Append-only. The app's DB user should only be able to INSERT and SELECT.
+  
 export interface AuditLogTable {
   audit_id: Generated<number>;
   user_id: number | null; // NULL when nobody is logged in (failed login)
@@ -362,6 +354,8 @@ export interface UsersTable {
   created_at: Generated<Date>;
   password_set_at: Date | null;
   last_login_at: Date | null;
+  failed_login_attempts: Generated<number>;
+  locked_until: Date | null;
 }
 
 export interface UserTokensTable {
@@ -372,6 +366,15 @@ export interface UserTokensTable {
   expires_at: Date;
   used_at: Date | null;
   created_at: Generated<Date>;
+}
+
+export interface SessionsTable {
+  session_id: Generated<number>;
+  user_id: number;
+  token_hash: string;
+  created_at: Generated<Date>;
+  expires_at: Date;
+  last_used_at: Date;
 }
 
 export interface Database {
@@ -399,5 +402,6 @@ export interface Database {
   charts_v1_archive: ChartsV1ArchiveTable;
   procedure_catalog: ProcedureCatalogTable;
   user_tokens: UserTokensTable;
+  sessions: SessionsTable;
   audit_log: AuditLogTable;
 }
