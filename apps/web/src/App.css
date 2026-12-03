@@ -1,0 +1,298 @@
+.app-shell {
+  min-height: 100vh;
+}
+
+.topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 5rem;
+  padding: 0 clamp(1rem, 3vw, 2rem);
+}
+
+.navigation-menu,
+.account-menu {
+  position: relative;
+}
+
+.menu-trigger,
+.account-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.menu-trigger:hover,
+.account-trigger:hover {
+  background: rgb(127 127 127 / 12%);
+}
+
+.menu-trigger svg,
+.account-trigger svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.brand-mark {
+  display: block;
+  width: 4.125rem;
+  height: 4.125rem;
+  flex: 0 0 4.125rem;
+  object-fit: contain;
+}
+
+.brand-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.topbar-spacer {
+  flex: 1;
+}
+
+.topbar-preferences {
+  flex: 0 1 auto;
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  z-index: 3;
+  display: grid;
+  width: 11rem;
+  gap: 0.15rem;
+  border: 1px solid;
+  border-radius: 1rem;
+  padding: 0.45rem;
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 12%);
+}
+
+.dropdown-menu[data-state="open"] {
+  animation: dropdown-fade-in 200ms ease-out both;
+}
+
+.dropdown-menu[data-state="closing"] {
+  animation: dropdown-fade-out 100ms ease-in both;
+  pointer-events: none;
+}
+
+.account-dropdown {
+  right: 0;
+  left: auto;
+}
+
+.dropdown-user-name {
+  display: block;
+  width: 100%;
+  height: 2.5rem;
+  overflow: hidden;
+  border-bottom: 1px solid rgb(127 127 127 / 25%);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dropdown-link,
+.dropdown-placeholder {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 2.5rem;
+  min-height: 2.5rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dropdown-link:hover,
+.dropdown-link:focus-visible {
+  background: rgb(127 127 127 / 12%);
+}
+
+.dropdown-placeholder:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+@keyframes dropdown-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dropdown-fade-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+@media (max-width: 520px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    min-height: 4.25rem;
+    padding-inline: 0.75rem;
+    padding-block: 0.4rem;
+  }
+
+  .brand-mark {
+    width: 3.375rem;
+    height: 3.375rem;
+    flex-basis: 3.375rem;
+  }
+
+  .brand-name {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    font-size: 0.85rem;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-spacer {
+    display: none;
+  }
+
+  .account-menu {
+    order: 4;
+  }
+
+  .topbar-preferences {
+    order: 5;
+    flex: 1 0 100%;
+    min-width: 0;
+    max-width: 100%;
+    justify-content: flex-end;
+    padding-bottom: 0.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dropdown-menu[data-state="open"] {
+    animation-duration: 2ms;
+  }
+
+  .dropdown-menu[data-state="closing"] {
+    animation-duration: 1ms;
+  }
+}
+
+.login-page {
+  min-height: 100vh;
+}
+
+.login-content {
+  width: min(81%, 70rem);
+  margin: 3rem auto 0;
+}
+
+.login-card.MuiPaper-root {
+  border-width: 1.5px;
+  border-radius: 2rem;
+  box-shadow: none;
+}
+
+.login-card-content.MuiCardContent-root,
+.login-card-content.MuiCardContent-root:last-child {
+  padding: 1rem;
+}
+
+.login-title.MuiTypography-root {
+  margin-bottom: 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.login-fields {
+  gap: 0.5rem;
+}
+
+.login-field label {
+  display: block;
+  margin-bottom: 0.1rem;
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+
+.login-sign-in.MuiButton-root {
+  align-self: center;
+  width: 4rem;
+  min-width: 4rem;
+  min-height: 2.75rem;
+  margin-top: 0.15rem;
+  border-radius: 999px;
+  font-size: 0.55rem;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.login-text-action.MuiButton-root {
+  align-self: center;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  font-size: 0.62rem;
+  font-weight: 400;
+}
+
+.login-divider.MuiDivider-root {
+  margin-top: 0.25rem;
+}
+
+.login-register.MuiButton-root {
+  display: flex;
+  margin: 0 auto;
+}
+
+@media (max-width: 520px) {
+  .login-content {
+    width: calc(100% - 1.5rem);
+    margin-top: 2rem;
+  }
+
+  .login-card.MuiPaper-root {
+    border-radius: 1.5rem;
+  }
+}

@@ -31,9 +31,9 @@ export const config = {
     from: process.env.MAIL_FROM || 'Rescate de San Carlos <no-reply@localhost>',
   },
   appUrl: process.env.APP_URL || 'http://localhost:5173',
-  
-  // DEMO ONLY. Until real login exists, saving a chart needs to know who is
-  // saving it. With DEMO_MODE=true the API accepts an "X-Demo-User" header (a
-  // user id) as that identity, with no password.
-  demoMode: process.env.DEMO_MODE === 'true',
+  session: {
+    idleMinutes: Number(process.env.SESSION_IDLE_MINUTES || 120),
+    absoluteHours: Number(process.env.SESSION_ABSOLUTE_HOURS || 12),
+  },
+  cookieSecure: process.env.NODE_ENV === 'production',
 };

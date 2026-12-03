@@ -30,10 +30,9 @@ const noteSchema = {
 export function registerAddendumRoutes(app: FastifyInstance, addenda: AddendumService) {
     app.post<{ Params: { id: number }; Body: NoteRequest }>(
         "/charts/:id/notes",
-        { schema: noteSchema },
+        { config: { permission: "chart.append" }, schema: noteSchema },
         async (request, reply) => {
-            // TODO: once login exists, pass the logged-in user's user_id instead of null
-            const result = await addenda.addNote(request.params.id, null, request.body);
+            const result = await addenda.addNote(request.params.id, request.currentUser?.user_id ?? null, request.body);
 
             if (!result.ok) {
                 const status = result.error === "chart_not_found" ? 404 : 409;
@@ -46,7 +45,7 @@ export function registerAddendumRoutes(app: FastifyInstance, addenda: AddendumSe
     // List a chart's notes, oldest first
     app.get<{ Params: { id: number } }>(
         "/charts/:id/notes",
-        { schema: { params: chartIdParams } },
+        { config: { permission: "chart.view" }, schema: { params: chartIdParams } },
         async (request, reply) => {
             const result = await addenda.listNotes(request.params.id);
 

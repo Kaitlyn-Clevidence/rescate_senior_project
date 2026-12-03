@@ -50,6 +50,9 @@ function makeRepositories(): Repositories {
       insertSubmitted: async () => ({ chart_id: 99, chart_uuid: "fake-uuid" }),
       findById: async () => undefined,
       findByUuid: async () => undefined,
+      findNatureOfCallByDateRange: async () => [],
+      findAmbulanceRunsByDateRange: async () => [],
+      findClinicVisitsByDateRange: async () => [],
     },
     patients: {
       getPatientById: async (id) => patients.find((p) => p.patient_id === id),

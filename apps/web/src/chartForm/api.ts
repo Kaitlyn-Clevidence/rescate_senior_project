@@ -2,9 +2,10 @@
 // Started: 11-28-2026
 // P5: MVP
 // Purpose: the chart form's connection to the API. Every call goes to /api/...
-// (the Vite proxy removes the "/api"). Saving a chart needs the demo user's id
-// in the X-Demo-User header (DEMO ONLY: login does not exist in this branch).
+// (the Vite proxy removes the "/api"). The login cookie goes along on its own.
+// A 401 means the session ended, so the whole app is told to show the sign-in page.
 
+import { reportUnauthorized } from '../auth/unauthorized'
 import type {
   ChartDetail, FieldDescriptions, FormDefinition, Issue, Nature, Role,
   StaffMember, Submission, SubmitResult, TraumaCause,
@@ -26,14 +27,12 @@ export class ApiError extends Error {
 
 interface Options {
   method?: 'GET' | 'POST'
-  user?: number
   body?: unknown
 }
 
 async function request<T>(path: string, options: Options = {}): Promise<{ status: number; data: T }> {
   const headers: Record<string, string> = {}
   if (options.body !== undefined) headers['content-type'] = 'application/json'
-  if (options.user !== undefined) headers['x-demo-user'] = String(options.user)
 
   let response: Response
   try {
@@ -53,6 +52,7 @@ async function request<T>(path: string, options: Options = {}): Promise<{ status
     // an answer with no JSON body (or an empty one)
   }
 
+  if (response.status === 401) reportUnauthorized()
   if (!response.ok) {
     const body = (data ?? {}) as { error?: string; message?: string; issues?: Issue[] }
     throw new ApiError(
@@ -103,13 +103,13 @@ export const api = {
     return (await request<FormDefinition>(`/form/definition?${query}`)).data
   },
 
-  // DEMO ONLY: the staff list for the "who am I" picker and the crew list
+  // the active staff, for the crew list
   async staff(role?: Role): Promise<StaffMember[]> {
     return (await request<StaffMember[]>(role ? `/form/staff?role=${role}` : '/form/staff')).data
   },
 
-  async submit(user: number, chart: Submission): Promise<SubmitResult> {
-    return (await request<SubmitResult>('/charts', { method: 'POST', user, body: chart })).data
+  async submit(chart: Submission): Promise<SubmitResult> {
+    return (await request<SubmitResult>('/charts', { method: 'POST', body: chart })).data
   },
 
   async detail(chartId: number): Promise<ChartDetail> {

@@ -13,6 +13,7 @@
     "test": "vitest run",
     "dev": "tsx watch --env-file=../../.env src/main.ts",
     "test:db": "RUN_DB_TESTS=1 node --env-file=../../.env ./node_modules/vitest/vitest.mjs run",
+    "create-admin": "tsx --env-file=../../.env scripts/create-admin.ts",
     "lint": "oxlint",
     "test:coverage": "vitest run --coverage"
   },
@@ -20,8 +21,10 @@
     "node": ">=24"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
     "@fastify/multipart": "10.1.9",
+    "@fastify/rate-limit": "^11.3.0",
     "bcryptjs": "3.0.3",
     "fastify": "^5.12.8",
     "kysely": "^0.29.9",

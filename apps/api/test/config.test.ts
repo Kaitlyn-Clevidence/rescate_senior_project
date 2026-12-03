@@ -55,20 +55,6 @@ describe("config", () => {
     expect(config.corsOrigin).toBe("http://localhost:5173");
   });
 
-  it("keeps demo mode off unless DEMO_MODE is exactly \"true\"", async () => {
-    for (const value of [undefined, "", "false", "TRUE", "1", "yes", "true "]) {
-      vi.stubEnv("DEMO_MODE", value);
-      vi.resetModules();
-      expect((await loadConfig()).demoMode, String(value)).toBe(false);
-    }
-  });
-
-  it("turns demo mode on when DEMO_MODE is \"true\"", async () => {
-    vi.stubEnv("DEMO_MODE", "true");
-
-    expect((await loadConfig()).demoMode).toBe(true);
-  });
-
   it("uses API_PORT and CORS_ORIGIN when they are set", async () => {
     vi.stubEnv("API_PORT", "4000");
     vi.stubEnv("CORS_ORIGIN", "http://localhost:9999");

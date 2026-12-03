@@ -4,10 +4,13 @@
 // P5: MVP
 // Purpose: tests the web app using a fake API and localStorage; 
 
-import { act, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../src/App'
+import { AppContent } from '../src/App'
+import type { Session } from '../src/auth/api'
+import { useThemePreference } from '../src/theme/useThemePreference'
 
 const patient = {
   patient_id: 3,
@@ -21,6 +24,27 @@ const chart = {
   encounter_date: '2024-02-20T12:00:00.000Z',
   nature_of_call: 'Vehicle Accident',
   patient_name: 'Aidan Madonna',
+}
+
+// These tests are about the app once someone is signed in (the sign-in flow is in auth.test.tsx),
+// so they render AppContent with an admin session, who may use every page
+const adminSession: Session = {
+  user: { user_id: 1, email: 'admin@example.test', name: 'Test Admin', role: 'admin', language_preferred: 'en' },
+  permissions: ['chart.create', 'chart.view', 'chart.append', 'insights.view', 'user.invite', 'settings.manage'],
+}
+function App() {
+  const [language, setLanguage] = useState<'en' | 'es'>('en')
+  const { theme, setTheme } = useThemePreference()
+  return (
+    <AppContent
+      session={adminSession}
+      language={language}
+      onLanguageChange={setLanguage}
+      theme={theme}
+      onThemeChange={setTheme}
+      onLogout={() => {}}
+    />
+  )
 }
 
 const CACHE_KEY = 'rescate:last-record'
@@ -43,6 +67,8 @@ function mockRoutes(routes: Record<string, () => Response>) {
 beforeEach(() => {
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
+  // Picking a page from the menu writes ?view=... into the URL; start each test clean
+  window.history.replaceState({}, '', '/')
 })
 
 afterEach(() => {
@@ -62,15 +88,60 @@ async function searchByChart(user: ReturnType<typeof userEvent.setup>, id: strin
   await search(user, id)
 }
 
+function renderLookupPage() {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }))
+  fireEvent.click(screen.getByRole('button', { name: 'View Charts' }))
+  fetchMock.mockClear()
+}
+
 describe('initial page', () => {
-  it('shows the title, defaults to a patient lookup, and an empty-state message', () => {
+  it('opens the new-chart page first', async () => {
+    mockRoutes({})
     render(<App />)
 
+    expect(screen.getByRole('heading', { level: 1, name: 'New Chart' })).toBeInTheDocument()
+    expect(await screen.findByText('The form could not load.')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Look up by' })).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/form/natures', expect.anything())
+  })
+})
+
+describe('navigation menus', () => {
+  it('links to existing sections', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    const navigationTrigger = screen.getByRole('button', { name: 'Open navigation menu' })
+    await user.click(navigationTrigger)
+
+    const navigation = screen.getByRole('navigation', { name: 'Open navigation menu' })
+    expect(navigation).toHaveAttribute('data-state', 'open')
+    expect(within(navigation).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#preferences')
+    expect(within(navigation).getByRole('button', { name: 'New Chart' })).toBeEnabled()
+    expect(within(navigation).getByRole('button', { name: 'Insights' })).toBeEnabled()
+
+    await user.click(within(navigation).getByRole('button', { name: 'New Chart' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'New Chart' })).toBeInTheDocument()
+
+    await user.click(navigationTrigger)
+    expect(navigation).toHaveAttribute('data-state', 'open')
+    await user.click(within(navigation).getByRole('button', { name: 'View Charts' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Patient Chart' })).toBeInTheDocument()
+    expect(document.title).toBe('Patient Chart')
     expect(screen.getByRole('combobox')).toHaveValue('patients')
-    expect(screen.getByRole('textbox')).toHaveValue('1')
-    expect(screen.getByText('Patient details will appear here.')).toBeInTheDocument()
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(navigationTrigger).toHaveAttribute('aria-expanded', 'false')
+    expect(navigation).toHaveAttribute('data-state', 'closing')
+    expect(navigation).toHaveAttribute('aria-hidden', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Open account menu' }))
+    expect(screen.getByText('Test Admin')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#preferences')
+    expect(screen.getByRole('button', { name: 'Logout' })).toBeEnabled()
+
+    await user.click(navigationTrigger)
+    await user.click(within(navigation).getByRole('button', { name: 'New Chart' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'New Chart' })).toBeInTheDocument()
   })
 })
 
@@ -100,7 +171,7 @@ describe('opening a chart from the list', () => {
 
   it('shows every detail of a listed chart in a window, then closes it', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
     await search(user, '3')
     expect(await screen.findByText('Click a chart to see all of its details.')).toBeInTheDocument()
 
@@ -126,7 +197,7 @@ describe('opening a chart from the list', () => {
       '/api/charts/2/detail': () => json({ error: 'demo_mode_disabled' }, 403),
     })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
     await user.click(screen.getByRole('switch'))
     await user.clear(screen.getByRole('textbox'))
     await user.type(screen.getByRole('textbox'), '3')
@@ -142,7 +213,7 @@ describe('opening a chart from the list', () => {
 
   it('opens a chart found by its number with a See details button', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
     await searchByChart(user, '2')
     await screen.findByText('Vehicle Accident')
 
@@ -154,7 +225,7 @@ describe('opening a chart from the list', () => {
 
   it('does not show the previous chart while the next one loads', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
     await search(user, '3')
     await user.click(await screen.findByRole('button', { name: 'Open chart 2' }))
     await screen.findByText('Detailed narrative text')
@@ -182,7 +253,7 @@ describe('searching by patient number', () => {
 
   it('fetches the patient and their charts, and shows both', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await search(user, '3')
 
@@ -195,7 +266,7 @@ describe('searching by patient number', () => {
 
   it('submits when Enter is pressed in the number box', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await user.clear(screen.getByRole('textbox'))
     await user.type(screen.getByRole('textbox'), '3{Enter}')
@@ -209,7 +280,7 @@ describe('searching by patient number', () => {
       '/api/patients/3/charts': () => json([]),
     })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await search(user, '3')
 
@@ -224,7 +295,7 @@ describe('searching by patient number', () => {
       return url.endsWith('/charts') ? json([]) : json(patient)
     })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await search(user, '3')
 
@@ -241,7 +312,7 @@ describe('searching by chart number', () => {
   it('fetches only that chart and does not show a charts list', async () => {
     mockRoutes({ '/api/charts/2': () => json(chart) })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await searchByChart(user, '2')
 
@@ -257,7 +328,7 @@ describe('searching by chart number', () => {
       '/api/patients/3/charts': () => json([chart]),
     })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
     await search(user, '3')
     await screen.findByText('Aidan')
 
@@ -272,7 +343,7 @@ describe('input validation and errors', () => {
     'rejects %j without calling the API',
     async (bad) => {
       const user = userEvent.setup()
-      render(<App />)
+      renderLookupPage()
 
       await search(user, bad)
 
@@ -284,7 +355,7 @@ describe('input validation and errors', () => {
   it('shows "No record found" when the API returns 404', async () => {
     mockRoutes({})
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await search(user, '999')
 
@@ -294,7 +365,7 @@ describe('input validation and errors', () => {
   it('shows the status code for other server errors', async () => {
     mockRoutes({ '/api/charts/2': () => json({ error: 'boom' }, 500) })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await searchByChart(user, '2')
 
@@ -304,7 +375,7 @@ describe('input validation and errors', () => {
   it('rejects a response that is not an object', async () => {
     mockRoutes({ '/api/charts/2': () => json(['not', 'an', 'object']) })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await searchByChart(user, '2')
 
@@ -317,7 +388,7 @@ describe('input validation and errors', () => {
       '/api/patients/3/charts': () => json({ not: 'a list' }),
     })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await search(user, '3')
 
@@ -328,7 +399,7 @@ describe('input validation and errors', () => {
   it('shows an error when the network is down', async () => {
     fetchMock.mockRejectedValue(new Error('Failed to fetch'))
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await searchByChart(user, '2')
 
@@ -343,7 +414,7 @@ describe('date display', () => {
       '/api/patients/3/charts': () => json([chart]),
     })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await search(user, '3')
 
@@ -358,7 +429,7 @@ describe('date display', () => {
       '/api/charts/2': () => json({ ...chart, created_at: '2024-01-15T18:00:00.000Z' }),
     })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await searchByChart(user, '2')
 
@@ -370,7 +441,7 @@ describe('date display', () => {
       '/api/charts/2': () => json({ ...chart, notes: null }),
     })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await searchByChart(user, '2')
 
@@ -386,6 +457,10 @@ describe('language switch', () => {
     const toggle = screen.getByRole('switch', { name: 'English / Español' })
     expect(toggle).toHaveAttribute('aria-checked', 'false')
     expect(screen.queryAllByRole('switch')).toHaveLength(1)
+    const preferences = screen.getByRole('navigation', { name: 'Language and theme settings' })
+    expect(preferences).toContainElement(toggle)
+    expect(within(preferences).getByRole('group', { name: 'Theme' })).toBeInTheDocument()
+    expect(preferences.closest('.topbar')).not.toBeNull()
   })
 
   it('switches the page to Spanish and back', async () => {
@@ -396,20 +471,21 @@ describe('language switch', () => {
     await user.click(toggle)
 
     expect(toggle).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('heading', { level: 1, name: 'Expediente del paciente' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Nuevo expediente' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('es')
-    expect(document.title).toBe('Expediente del paciente')
+    expect(document.title).toBe('Nuevo expediente')
 
     await user.click(toggle)
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Patient Chart' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'New Chart' })).toBeInTheDocument()
+    expect(document.title).toBe('New Chart')
     expect(document.documentElement.lang).toBe('en')
   })
 
   it('shows Spanish dates and messages', async () => {
     mockRoutes({ '/api/charts/2': () => json(chart) })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await user.click(screen.getByRole('switch'))
     await user.selectOptions(screen.getByRole('combobox'), 'charts')
@@ -499,7 +575,7 @@ describe('30-minute cache', () => {
   it('saves the result after a successful search', async () => {
     mockRoutes({ '/api/charts/2': () => json(chart) })
     const user = userEvent.setup()
-    render(<App />)
+    renderLookupPage()
 
     await searchByChart(user, '2')
     await screen.findByText('Vehicle Accident')
@@ -512,7 +588,7 @@ describe('30-minute cache', () => {
   it('restores the last result, and the search box, without calling the API', () => {
     seedCache()
 
-    render(<App />)
+    renderLookupPage()
 
     expect(screen.getByText('Vehicle Accident')).toBeInTheDocument()
     expect(screen.getByText('Showing the saved chart while you reconnect.')).toBeInTheDocument()
@@ -524,7 +600,7 @@ describe('30-minute cache', () => {
   it('restores a patient result with its charts', () => {
     seedCache({ patient, charts: [chart], lookup: 'patients', id: '3' })
 
-    render(<App />)
+    renderLookupPage()
 
     expect(screen.getByText('Aidan')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Charts' })).toBeInTheDocument()
@@ -534,7 +610,7 @@ describe('30-minute cache', () => {
   it('discards a cache older than 30 minutes', () => {
     seedCache({ savedAt: Date.now() - THIRTY_MIN - 1000 })
 
-    render(<App />)
+    renderLookupPage()
 
     expect(screen.getByText('Patient details will appear here.')).toBeInTheDocument()
     expect(localStorage.getItem(CACHE_KEY)).toBeNull()
@@ -548,7 +624,7 @@ describe('30-minute cache', () => {
   ])('discards a corrupt cache (%s) instead of crashing', (_name, raw) => {
     localStorage.setItem(CACHE_KEY, raw)
 
-    render(<App />)
+    renderLookupPage()
 
     expect(screen.getByText('Patient details will appear here.')).toBeInTheDocument()
     expect(localStorage.getItem(CACHE_KEY)).toBeNull()
@@ -558,7 +634,7 @@ describe('30-minute cache', () => {
     vi.useFakeTimers()
     seedCache()
 
-    render(<App />)
+    renderLookupPage()
     expect(screen.getByText(/Chart saved on this device/)).toBeInTheDocument()
 
     await act(async () => {
