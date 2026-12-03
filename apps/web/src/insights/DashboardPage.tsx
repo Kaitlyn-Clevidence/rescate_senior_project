@@ -70,16 +70,10 @@ export default function Dashboard() {
 
   const reset = useCallback(() => setRange(defaultRange()), []);
 
-  const errorMessage = rangeInvalid
-    ? t.errors.invalidRange
-    : error instanceof ApiError
-      ? error.kind === "network"
-        ? t.errors.network
-        : error.kind === "invalid-range"
-          ? t.errors.invalidRange
-          : t.errors.generic
+  const errorMessage =  rangeInvalid || (error instanceof ApiError && error.kind === "invalid-range")
+      ? t.errors.invalidRange
       : error
-        ? t.errors.generic
+        ? t.errors.network
         : null;
 
   return (

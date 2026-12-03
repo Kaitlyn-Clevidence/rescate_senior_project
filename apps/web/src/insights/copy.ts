@@ -83,7 +83,7 @@ const en: Copy = {
   },
   errors: {
     invalidRange: "The start date must be on or before the end date, and the range can be at most 366 days.",
-    //generic: "Something went wrong loading the dashboard.",
+    //generic: "Something went wrong loading the dashboard. Try again.",
     network: "Could not reach the server. Check your connection and try again.",
   },
   natureOfCall: {
