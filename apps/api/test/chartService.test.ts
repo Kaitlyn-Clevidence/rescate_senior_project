@@ -477,12 +477,16 @@ describe("the crew", () => {
     expect(withProvider).toEqual([]);
   });
 
-  it("an admin does not count as the provider (for now)", async () => {
-    const issues = await issuesFor(
+  it("an admin counts as a provider, so an admin can complete a clinic chart", async () => {
+    const adminAlone = await issuesFor(
       bpCheck({ sections: { crew: [{ user_id: 1 }], vitals, consent_forms: consent } })
     );
+    const adminWithTrainee = await issuesFor(
+      bpCheck({ sections: { crew: [{ user_id: 1 }, { user_id: 4 }], vitals, consent_forms: consent } })
+    );
 
-    expect(codeAt(issues, "sections.crew")).toBe("provider_required");
+    expect(adminAlone).toEqual([]);
+    expect(adminWithTrainee).toEqual([]);
   });
 
   it("rejects a crew member that is not a system user, naming which one", async () => {

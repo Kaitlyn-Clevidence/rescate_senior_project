@@ -92,6 +92,13 @@ describe('SetupPage', {timeout: 15000}, () => {
     }])
   })
 
+  it('links to the sign-in page once the account is ready', async () => {
+    render(<SetupPage token="abc123" />)
+    await fillForm({ username: 'izzy' })
+
+    expect(await screen.findByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/')
+  })
+
   it('says when the server cannot be reached', async () => {
     answer = async () => { throw new TypeError('Failed to fetch') }
     render(<SetupPage token="abc123" />)

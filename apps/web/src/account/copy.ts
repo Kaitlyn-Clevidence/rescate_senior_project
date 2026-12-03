@@ -22,6 +22,7 @@ export interface SetupCopy {
   submitting: string
   doneTitle: string
   doneBody: string
+  signIn: string
   language: string
   errors: {
     missingLink: string
@@ -48,7 +49,8 @@ export const copy: Record<Language, SetupCopy> = {
     submit: 'Finish setup',
     submitting: 'Saving...',
     doneTitle: 'Your account is ready!',
-    doneBody: 'You can close this page. You will sign in with your email and the password you just created.',
+    doneBody: 'You will sign in with your email and the password you just created.',
+    signIn: 'Go to sign in',
     language: 'Language',
     errors: {
       missingLink: 'This page needs the link from your invite email. Open the link from the email again.',
@@ -73,7 +75,8 @@ export const copy: Record<Language, SetupCopy> = {
     submit: 'Terminar',
     submitting: 'Guardando...',
     doneTitle: '¡Su cuenta está lista!',
-    doneBody: 'Puede cerrar esta página. Iniciará sesión con su correo y la contraseña que acaba de crear.',
+    doneBody: 'Iniciará sesión con su correo y la contraseña que acaba de crear.',
+    signIn: 'Ir a iniciar sesión',
     language: 'Idioma',
     errors: {
       missingLink: 'Esta página necesita el enlace de su correo de invitación. Abra el enlace del correo de nuevo.',
@@ -107,6 +110,8 @@ export interface InviteCopy {
   errors: {
     invalid_email: string
     email_taken: string
+    not_logged_in: string
+    not_allowed: string
     network_error: string
     unknown: string
   }
@@ -131,6 +136,8 @@ export const inviteCopy: Record<Language, InviteCopy> = {
     errors: {
       invalid_email: 'Please enter a valid email address.',
       email_taken: 'This email already has an account.',
+      not_logged_in: 'Sign in as an admin first, then open this page again.',
+      not_allowed: 'Only an admin can invite people.',
       network_error: 'The server could not be reached. Please check your connection and try again.',
       unknown: 'Something went wrong. Please try again.',
     },
@@ -152,6 +159,8 @@ export const inviteCopy: Record<Language, InviteCopy> = {
     errors: {
       invalid_email: 'Por favor, ingrese un correo electrónico válido.',
       email_taken: 'Este correo ya tiene una cuenta.',
+      not_logged_in: 'Primero inicie sesión como administrador y vuelva a abrir esta página.',
+      not_allowed: 'Solo un administrador puede invitar personas.',
       network_error: 'No se pudo conectar con el servidor. Por favor, revise su conexión e inténtelo de nuevo.',
       unknown: 'Algo salió mal. Por favor, inténtelo de nuevo.',
     },

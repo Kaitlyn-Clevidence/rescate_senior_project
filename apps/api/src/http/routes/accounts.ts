@@ -47,10 +47,9 @@ const setupSchema = {
 export function registerAccountRoutes(app: FastifyInstance, accounts: AccountService){
     //Admin invites someone by email
     app.post<{Body: InviteRequest}>("/users/invite", 
-        {schema: inviteSchema},
+        {config: {permission: "user.invite"}, schema: inviteSchema},
         async (request, reply) => {
-            //Pass the admins user id instead of null once login feature exists
-            const result = await accounts.invite(null, request.body);
+            const result = await accounts.invite(request.currentUser?.user_id ?? null, request.body);
             if(!result.ok) {
                 return reply.code(409).send({error: result.error});
             }
@@ -61,7 +60,7 @@ export function registerAccountRoutes(app: FastifyInstance, accounts: AccountSer
     );
 
     app.post<{Body: SetupBody }>("/auth/setup",
-        {schema: setupSchema},
+        {config: {public: true}, schema: setupSchema},
         async (request, reply) => {
             const result = await accounts.completeSetup({token: request.body.token, name: request.body.name, username: request.body.username ?? null, phone: request.body.phone ?? null, password: request.body.password, });   
         if(!result.ok){

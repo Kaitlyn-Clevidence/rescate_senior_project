@@ -15,6 +15,9 @@ const repositories: Repositories = {
   charts: {
     listCharts: async () => [], getChartById: async () => undefined, listChartsByPatientId: async () => [],
     insertSubmitted: unused, findById: async () => undefined, findByUuid: async () => undefined,
+    findNatureOfCallByDateRange: async () => [],
+    findAmbulanceRunsByDateRange: async () => [],
+    findClinicVisitsByDateRange: async () => [],
   },
   patients: { getPatientById: async () => undefined, create: unused, findCandidates: async () => [] },
 };

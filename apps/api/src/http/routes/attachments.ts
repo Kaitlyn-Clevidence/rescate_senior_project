@@ -34,7 +34,7 @@ export function registerAttachmentRoutes(app: FastifyInstance, attachments: Atta
         await scope.register(multipart, {limits: {fileSize: MAX_ATTACHMENT_BYTES, files:1, fields: 0}});
 
         scope.post<{Params: {id: number}; Querystring: {time_captured?:string}}>(
-            "/charts/:id/attachments", {schema: {params: chartIdParams, querystring: uploadQuery}},
+            "/charts/:id/attachments", {config: {permission: "chart.append"}, schema: {params: chartIdParams, querystring: uploadQuery}},
             async (request, reply) => {
                 const file = await request.file();
                 if(!file) {
@@ -51,8 +51,7 @@ export function registerAttachmentRoutes(app: FastifyInstance, attachments: Atta
                 }
 
                 const timeCaptured = request.query.time_captured ? new Date(request.query.time_captured):null;
-                //When login exists, pass logged in users id instead of null
-                const result = await attachments.upload(request.params.id, null, {data, originalName: file.filename || null, timeCaptured});
+                const result = await attachments.upload(request.params.id, request.currentUser?.user_id ?? null, {data, originalName: file.filename || null, timeCaptured});
                 if(!result.ok){
                     return reply.code(UPLOAD_STATUS[result.error]).send({error: result.error});
                 }
@@ -61,7 +60,7 @@ export function registerAttachmentRoutes(app: FastifyInstance, attachments: Atta
     });
 
     // List a chart's attachments, oldest first (details only, not the files)
-    app.get<{ Params: { id: number } }>("/charts/:id/attachments", { schema: { params: chartIdParams } },
+    app.get<{ Params: { id: number } }>("/charts/:id/attachments", { config: { permission: "chart.view" }, schema: { params: chartIdParams } },
         async (request, reply) => {
             const result = await attachments.list(request.params.id);
             if (!result.ok){
@@ -71,8 +70,8 @@ export function registerAttachmentRoutes(app: FastifyInstance, attachments: Atta
         });
 
         // Send one attachment's file
-    // TODO: once login exists, only logged-in users may download (these are patient photos)
-    app.get<{ Params: { uuid: string } }>("/attachments/:uuid", { schema: { params: uuidParams } },
+    // Patient photos: chart.view only
+    app.get<{ Params: { uuid: string } }>("/attachments/:uuid", { config: { permission: "chart.view" }, schema: { params: uuidParams } },
         async (request, reply) => {
             const result = await attachments.download(request.params.uuid);
             if (!result.ok) {

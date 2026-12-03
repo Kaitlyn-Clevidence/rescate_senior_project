@@ -7,7 +7,6 @@
 import type { DraftState } from './chartState'
 
 export const DRAFT_KEY = 'rescate:chart-draft'
-export const USER_KEY = 'rescate:demo-user'
 export const DRAFT_TTL = 48 * 60 * 60 * 1000 // 48 hours
 
 export interface SavedDraft {
@@ -15,9 +14,12 @@ export interface SavedDraft {
   savedAt: number
 }
 
-export function saveDraft(state: DraftState, now: number = Date.now()): boolean {
+// A draft belongs to the user who was typing it. It stays on the device through a
+// sign-out or an ended session (so lunch away from the screen never loses a chart),
+// but only that same user is ever offered it again.
+export function saveDraft(state: DraftState, now: number = Date.now(), owner: number | null = null): boolean {
   try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ state, savedAt: now }))
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ state, savedAt: now, owner }))
     return true
   } catch {
     return false // storage full or unavailable: the draft just is not kept
@@ -32,8 +34,21 @@ export function clearDraft() {
   }
 }
 
-// The saved draft, or null if there is none
-export function loadDraft(now: number = Date.now()): SavedDraft | null {
+// Removes a draft that belongs to a different user than the one now signed in.
+export function dropDraftOfOtherUser(owner: number) {
+  try {
+    const stored = localStorage.getItem(DRAFT_KEY)
+    if (!stored) return
+    const parsed: unknown = JSON.parse(stored)
+    if (parsed && typeof parsed === 'object' && 'owner' in parsed && typeof parsed.owner === 'number' && parsed.owner !== owner) {
+      clearDraft()
+    }
+  } catch {
+    // an unreadable draft is cleared the next time it is loaded
+  }
+}
+
+export function loadDraft(now: number = Date.now(), owner: number | null = null): SavedDraft | null {
   try {
     const stored = localStorage.getItem(DRAFT_KEY)
     if (!stored) return null
@@ -44,6 +59,10 @@ export function loadDraft(now: number = Date.now()): SavedDraft | null {
       !('state' in parsed) || !isDraftState(parsed.state) ||
       now - parsed.savedAt >= DRAFT_TTL
     ) {
+      clearDraft()
+      return null
+    }
+    if ('owner' in parsed && typeof parsed.owner === 'number' && parsed.owner !== owner) {
       clearDraft()
       return null
     }
@@ -73,22 +92,4 @@ function isDraftState(value: unknown): value is DraftState {
     (patient.mode === 'new' || patient.mode === 'existing') &&
     typeof patient.values === 'object' && patient.values !== null
   )
-}
-
-export function loadUser(): number | null {
-  try {
-    const stored = localStorage.getItem(USER_KEY)
-    return stored && /^[1-9]\d*$/.test(stored) ? Number(stored) : null
-  } catch {
-    return null
-  }
-}
-
-export function saveUser(id: number | null) {
-  try {
-    if (id === null) localStorage.removeItem(USER_KEY)
-    else localStorage.setItem(USER_KEY, String(id))
-  } catch {
-    // storage unavailable: the choice just is not remembered
-  }
 }

@@ -16,14 +16,14 @@ import type { Language, Role, User, UserRepository } from "../repositories/UserR
 export const MIN_PASSWORD_LENGTH = 12;
 export const MAX_PASSWORD_BYTES = 72;
 
-const BCRYPT_COST = 12;
+export const BCRYPT_COST = 12;
 
 export const ASSIGNABLE_ROLES = ["trainee", "provider", "admin", "board"] as const satisfies readonly Role[];
 
 export interface AccountOptions {
-    appUrl: string; //where the web app runs
-    setupLinkMinutes: number; //how long a setup link works
-    now?: () => Date; //the clock; fake one passed by tests
+    appUrl: string; 
+    setupLinkMinutes: number; 
+    now?: () => Date; 
 }
 
 export interface InviteRequest {
@@ -128,10 +128,8 @@ export function createAccountService(
             const email = request.email.trim().toLowerCase();
             const existing = await users.findByEmail(email);
 
-            //If user already finished setup: refuse
             if (existing?.password_set_at) return { ok: false, error: "email_taken" };
 
-            //Invited but never finished setup
             if (existing) {
                 await sendSetupLink(existing.user_id, email, existing.language_preferred);
                 return {

@@ -7,9 +7,11 @@
 // The token comes from the link (?token=...)
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { Alert, Box, Button, Paper, Stack, Switch, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material'
 import { completeSetup, type SetupError } from './api'
 import { copy, type Language } from './copy'
+import { useThemePreference } from '../theme/useThemePreference'
+import { NavBar } from '../NavBar'
 
 // Same rule as the backend (AccountService MIN_PASSWORD_LENGTH)
 const MIN_PASSWORD_LENGTH = 12
@@ -35,6 +37,7 @@ export function SetupPage ({token}: {token: string | null}) {
   const [error, setError] = useState<SetupError | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isDone, setIsDone] = useState(false)
+  const { theme, setTheme } = useThemePreference()
   const text = copy[language]
 
   useEffect(() => {
@@ -76,93 +79,91 @@ export function SetupPage ({token}: {token: string | null}) {
     }
   } 
   return (
-    <Box component="main" sx={{ width: 'min(100% - 2rem, 520px)', mx: 'auto', py: { xs: 3, sm: 6 } }}>
-      <Stack direction="row" sx={{ justifyContent: 'flex-end', alignItems: 'center' }}>
-        <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>EN</Typography>
-        <Switch
-          checked={language === 'es'}
-          onChange={() => setLanguage(language === 'en' ? 'es' : 'en')}
-          slotProps={{ input: { 'aria-label': `${text.language}: English / Español` } }}
-        />
-        <Typography variant="body2" aria-hidden="true" sx={{ fontWeight: 700 }}>ES</Typography>
-      </Stack>
+    <div className="app-shell">
+      <NavBar
+        language={language}
+        onLanguageChange={setLanguage}
+        theme={theme}
+        onThemeChange={setTheme}
+      />
+      <Box component="main" sx={{ width: 'min(100% - 2rem, 520px)', mx: 'auto', py: { xs: 3, sm: 6 } }}>
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 4 } }}>
+          <Typography variant="h4" component="h1" sx={{ mb: 2 }}>
+            {isDone ? text.doneTitle : text.title}
+          </Typography>
 
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 4 }, mt: 2 }}>
-        <Typography variant="overline" component="p" color="primary" sx={{ fontWeight: 700, letterSpacing: '0.12em' }}>
-          Rescate de San Carlos
-        </Typography>
-        <Typography variant="h4" component="h1" sx={{ mb: 2 }}>
-          {isDone ? text.doneTitle : text.title}
-        </Typography>
+          {/* No token in the link: nothing to set up */}
+          {!token && <Alert severity="error">{text.errors.missingLink}</Alert>}
 
-        {/* No token in the link: nothing to set up */}
-        {!token && <Alert severity="error">{text.errors.missingLink}</Alert>}
+          {token && isDone && (
+            <>
+              <Alert severity="success" role="status">{text.doneBody}</Alert>
+              <Button href="/" variant="contained" sx={{ mt: 2 }}>{text.signIn}</Button>
+            </>
+          )}
 
-        {token && isDone && (
-          <Alert severity="success" role="status">{text.doneBody}</Alert>
-        )}
+          {token && !isDone && (
+            <>
+              <Typography color="text.secondary" sx={{ mb: 3 }}>{text.intro}</Typography>
 
-        {token && !isDone && (
-          <>
-            <Typography color="text.secondary" sx={{ mb: 3 }}>{text.intro}</Typography>
+              {error && <Alert severity="error" sx={{ mb: 2 }}>{text.errors[error]}</Alert>}
 
-            {error && <Alert severity="error" sx={{ mb: 2 }}>{text.errors[error]}</Alert>}
-
-            <Stack component="form" spacing={2.5} noValidate onSubmit={submit}>
-              <TextField
-                label={text.name}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                autoComplete="name"
-                error={Boolean(fieldErrors.name)}
-                helperText={fieldErrors.name && text.errors[fieldErrors.name]}
-                slotProps={{ htmlInput: { maxLength: 100 } }}
-              />
-              <TextField
-                label={text.username}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoComplete="username"
-                helperText={text.optional}
-                slotProps={{ htmlInput: { maxLength: 50 } }}
-              />
-              <TextField
-                label={text.phone}
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                autoComplete="tel"
-                helperText={text.optional}
-                slotProps={{ htmlInput: { maxLength: 50 } }}
-              />
-              <TextField
-                label={text.password}
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="new-password"
-                error={Boolean(fieldErrors.password)}
-                helperText={fieldErrors.password ? text.errors[fieldErrors.password] : text.passwordHelp}
-              />
-              <TextField
-                label={text.confirmPassword}
-                type="password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                required
-                autoComplete="new-password"
-                error={Boolean(fieldErrors.confirm)}
-                helperText={fieldErrors.confirm && text.errors[fieldErrors.confirm]}
-              />
-              <Button type="submit" variant="contained" size="large" disabled={isSaving}>
-                {isSaving ? text.submitting : text.submit}
-              </Button>
-            </Stack>
-          </>
-        )}
-      </Paper>
-    </Box>
+              <Stack component="form" spacing={2.5} noValidate onSubmit={submit}>
+                <TextField
+                  label={text.name}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  autoComplete="name"
+                  error={Boolean(fieldErrors.name)}
+                  helperText={fieldErrors.name && text.errors[fieldErrors.name]}
+                  slotProps={{ htmlInput: { maxLength: 100 } }}
+                />
+                <TextField
+                  label={text.username}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  autoComplete="username"
+                  helperText={text.optional}
+                  slotProps={{ htmlInput: { maxLength: 50 } }}
+                />
+                <TextField
+                  label={text.phone}
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  autoComplete="tel"
+                  helperText={text.optional}
+                  slotProps={{ htmlInput: { maxLength: 50 } }}
+                />
+                <TextField
+                  label={text.password}
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="new-password"
+                  error={Boolean(fieldErrors.password)}
+                  helperText={fieldErrors.password ? text.errors[fieldErrors.password] : text.passwordHelp}
+                />
+                <TextField
+                  label={text.confirmPassword}
+                  type="password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  required
+                  autoComplete="new-password"
+                  error={Boolean(fieldErrors.confirm)}
+                  helperText={fieldErrors.confirm && text.errors[fieldErrors.confirm]}
+                />
+                <Button type="submit" variant="contained" size="large" disabled={isSaving}>
+                  {isSaving ? text.submitting : text.submit}
+                </Button>
+              </Stack>
+            </>
+          )}
+        </Paper>
+      </Box>
+    </div>
   )
 }

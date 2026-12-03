@@ -12,9 +12,7 @@ export interface Copy {
   loadFailed: string
   retry: string
 
-  demo: {
-    whoAmI: string
-    pickOne: string
+  role: {
     asTrainee: string
     asBoard: string
   }
@@ -105,7 +103,6 @@ export interface Copy {
     submitting: string
     practiceNote: string
     boardNote: string
-    needUser: string
     ready: string
   }
 
@@ -152,8 +149,7 @@ export interface Copy {
     generic: string
     network: string
     forbidden: string
-    demoOff: string
-    needUser: string
+    signedOut: string
     server: string
     required: string
     fieldProblem: string
@@ -170,9 +166,7 @@ export const copy: Record<Language, Copy> = {
     loadFailed: 'The form could not load.',
     retry: 'Try again',
 
-    demo: {
-      whoAmI: 'Who is filling this out?',
-      pickOne: 'Pick a person',
+    role: {
       asTrainee: 'Trainee: this is a practice chart. It will be checked and then discarded.',
       asBoard: 'Board members cannot create charts.',
     },
@@ -237,14 +231,14 @@ export const copy: Record<Language, Copy> = {
     },
 
     crew: {
-      clinicRule: 'A clinic chart needs at least one provider.',
+      clinicRule: 'A clinic chart needs at least one provider or admin.',
       ambulanceRule: 'List the whole crew.',
       provider: 'provider',
       noStaff: 'The staff list could not be loaded.',
     },
 
     consent: {
-      typedNote: 'For the demo, a typed name stands in for the signature.',
+      typedNote: 'A typed name stands in for the signature.',
       amaNote: 'This is an AMA form. A witness is required.',
     },
 
@@ -267,7 +261,6 @@ export const copy: Record<Language, Copy> = {
       submitting: 'Submitting…',
       practiceNote: 'Practice chart: it will be checked and discarded, never saved.',
       boardNote: 'Board members cannot create charts.',
-      needUser: 'Pick who is filling this out (at the top) before submitting.',
       ready: 'Everything required is filled in.',
     },
 
@@ -314,8 +307,7 @@ export const copy: Record<Language, Copy> = {
       generic: 'Something went wrong.',
       network: 'Could not reach the server. Check the connection and try again.',
       forbidden: 'Check Permissions',
-      demoOff: 'The server is not in demo mode.',
-      needUser: 'Select User',
+      signedOut: 'Your session ended. Sign in again to submit.',
       server: 'The server had a problem saving this chart. Try again later. If the issue persists, contact management.',
       required: 'Required',
       fieldProblem: 'Check',
@@ -334,7 +326,7 @@ export const copy: Record<Language, Copy> = {
       not_allowed: 'This is not allowed here.',
       not_allowed_with_ama: 'No care can be recorded on an AMA chart.',
       witness_required: 'An AMA form needs a witness.',
-      provider_required: 'A clinic chart needs at least one provider on the crew.',
+      provider_required: 'A clinic chart needs at least one provider or admin on the crew.',
       not_found: 'That person or item could not be found.',
       inactive: 'That account is no longer active.',
       unknown_nature: 'Pick a nature of call.',
@@ -351,9 +343,7 @@ export const copy: Record<Language, Copy> = {
     loadFailed: 'No se pudo cargar el formulario.',
     retry: 'Intentar de nuevo',
 
-    demo: {
-      whoAmI: '¿Quién llena este expediente?',
-      pickOne: 'Elija una persona',
+    role: {
       asTrainee: 'Aprendiz: este es un expediente de práctica. Se revisará y luego se descartará.',
       asBoard: 'Los miembros de la junta no pueden crear expedientes.',
     },
@@ -409,14 +399,14 @@ export const copy: Record<Language, Copy> = {
     },
 
     crew: {
-      clinicRule: 'Un expediente de clínica necesita al menos un proveedor.',
+      clinicRule: 'Un expediente de clínica necesita al menos un proveedor o administrador.',
       ambulanceRule: 'Indique a toda la tripulación.',
       provider: 'proveedor',
       noStaff: 'No se pudo cargar la lista de personal.',
     },
 
     consent: {
-      typedNote: 'En la demostración, un nombre escrito reemplaza la firma.',
+      typedNote: 'Un nombre escrito reemplaza la firma.',
       amaNote: 'Este es un formulario AMA. Se requiere un testigo.',
     },
 
@@ -439,7 +429,6 @@ export const copy: Record<Language, Copy> = {
       submitting: 'Enviando…',
       practiceNote: 'Expediente de práctica: se revisará y se descartará, nunca se guardará.',
       boardNote: 'Los miembros de la junta no pueden crear expedientes.',
-      needUser: 'Elija quién llena este expediente (arriba) antes de enviar.',
       ready: 'Todo lo requerido está completo.',
     },
 
@@ -486,8 +475,7 @@ export const copy: Record<Language, Copy> = {
       generic: 'Algo salió mal.',
       network: 'No se pudo conectar con el servidor. Revise la conexión e intente de nuevo.',
       forbidden: 'Esta persona no tiene permiso para hacer eso.',
-      demoOff: 'El servidor no está en modo de demostración.',
-      needUser: 'Primero elija quién llena este expediente.',
+      signedOut: 'Su sesión terminó. Inicie sesión de nuevo para enviar.',
       server: 'El servidor tuvo un problema al guardar este expediente. Intente de nuevo y avise si sigue pasando.',
       required: 'Obligatorio',
       fieldProblem: 'Revise esto',
@@ -506,7 +494,7 @@ export const copy: Record<Language, Copy> = {
       not_allowed: 'Esto no está permitido aquí.',
       not_allowed_with_ama: 'No se puede registrar atención en un expediente AMA.',
       witness_required: 'Un formulario AMA necesita un testigo.',
-      provider_required: 'Un expediente de clínica necesita al menos un proveedor en la tripulación.',
+      provider_required: 'Un expediente de clínica necesita al menos un proveedor o administrador en la tripulación.',
       not_found: 'No se encontró esa persona o elemento.',
       inactive: 'Esa cuenta ya no está activa.',
       unknown_nature: 'Elija una naturaleza de la llamada.',

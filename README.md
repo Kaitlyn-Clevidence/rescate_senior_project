@@ -108,13 +108,28 @@ Open **http://localhost:5173**. The web app sends `/api/...` requests to the API
 
 **Quick checks:** `http://127.0.0.1:3000/charts` and `http://127.0.0.1:3000/patients/1` should return JSON.
 
-## Chart form demo (demo mode)
+## Logging in
 
-Saving a chart needs to know who is saving it, and real login is not built yet. For the demo, the API accepts a "demo user" (a user id in an `X-Demo-User` header, no password) **only when you turn it on**:
+Every route except login and account setup needs a logged-in user.
 
-1. Add `DEMO_MODE=true` to your `.env` (see `.env.example`). It is `false` by default, and anything other than exactly `true` counts as off, so a typo fails closed. **Fake data only, and never on a shared or real database.**
-2. Make sure the fake demo users are in the database. Setup step 4 loads them (`apps/api/seeds/002_demo_users_seed.sql`); to add only them to an existing database, run that one file (it is safe to run again).
-3. Start the API as usual. The New chart page then has a "Who is filling this out?" picker. Charts you save go into whatever database the API uses, so use a fake-data database.
+1. Make sure every migration has run (setup step 4), including `0010_sessions.sql`.
+2. Create the first admin. From `apps/api`, with your own email:
+   ```bash
+   npm run create-admin -- you@example.com
+   ```
+   This sends a single-use setup link. It refuses if an admin who can log in already exists (add `--force` to override), and running it again for an unfinished invite sends a fresh link.
+3. In development the email goes to Mailpit: open **http://localhost:8025** and click the link. Choose a password of at least 12 characters.
+4. Log in with that email and password. Sessions end after 2 hours idle or 12 hours in total.
+5. Once logged in, an admin invites everyone else at `/invite`.
+
+What each role can do:
+
+| Role | Can do |
+|---|---|
+| admin | everything, including inviting people |
+| provider | create, view and add notes or attachments to charts; see insights |
+| board | see insights only |
+| trainee | fill in the chart form for practice: it is fully checked, then thrown away |
 
 What the form can call, with real example requests and every field, is in [`docs/api-reference.md`](docs/api-reference.md).
 

@@ -1,5 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
+// Last updated: 12-01-2026
 // P5: MVP
 // Purpose: the routes the chart form uses: the lookups it fills its pick lists
 // from, and the route that submits a chart. The routes only translate HTTP to
@@ -10,15 +11,14 @@
 //   GET  /form/definition       which sections a chart needs for a given selection
 //   GET  /form/fields           every field of every section: type, choices, limits
 //   GET  /form/trauma-causes    the trauma cause pick list
-//   GET  /form/staff            active staff (crew picker, demo user picker)    [demo only]
-//   POST /charts                submit a chart                                  [demo only]
-//   GET  /charts/:id/detail     a saved chart with every section                [demo only]
+//   GET  /form/staff            active staff (the crew picker)
+//   POST /charts                submit a chart, as the logged-in user
+//   GET  /charts/:id/detail     a saved chart with every section
 //
-// DEMO ONLY: there is no login yet. The two routes marked [demo only] need
-// DEMO_MODE=true, and POST /charts needs an X-Demo-User header (a user id) to
-// know who is submitting. With the flag off they answer 403, so they fail closed.
+// Every route needs a login (see src/http/guard.ts). The lookups and POST /charts
+// need the chart.create permission; reading a saved chart needs chart.view.
 
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { NATURES_OF_CALL, type CallType, type NatureOfCall } from "../../domain/Chart.js";
 import type { ChartRepository } from "../../repositories/ChartRepository.js";
 import type { TraumaCauseRepository } from "../../repositories/TraumaCauseRepository.js";
@@ -30,9 +30,8 @@ import { describeFields, parseSubmission } from "../submissionParser.js";
 export interface ChartFormRouteDeps {
   chartService: ChartService;
   charts: Pick<ChartRepository, "findById">;
-  users: Pick<UserRepository, "findById" | "listActive">;
+  users: Pick<UserRepository, "listActive">;
   traumaCauses: Pick<TraumaCauseRepository, "listActive">;
-  demoMode: boolean;
 }
 
 const ROLES: Role[] = ["admin", "provider", "board", "trainee"];
@@ -46,42 +45,21 @@ function parseBool(value: unknown): boolean | undefined {
 }
 
 export function registerChartFormRoutes(app: FastifyInstance, deps: ChartFormRouteDeps) {
-  const { chartService, charts, users, traumaCauses, demoMode } = deps;
+  const { chartService, charts, users, traumaCauses } = deps;
 
-  function demoOnly(reply: FastifyReply): boolean {
-    if (demoMode) return true;
-    reply.code(403).send({
-      error: "demo_mode_disabled",
-      message: "This route needs DEMO_MODE=true until real login exists",
-    });
-    return false;
-  }
-
-  async function demoActor(request: FastifyRequest, reply: FastifyReply): Promise<Actor | undefined> {
-    const header = request.headers["x-demo-user"];
-    const text = Array.isArray(header) ? header[0] : header;
-    const id = text !== undefined && /^[1-9]\d*$/.test(text) ? Number(text) : undefined;
-    if (id === undefined) {
-      reply.code(401).send({ error: "demo_user_required", message: "Send the X-Demo-User header with a user id" });
-      return undefined;
-    }
-    const user = await users.findById(id);
-    if (!user || !user.is_active) {
-      reply.code(401).send({ error: "unknown_demo_user", message: "No active user has that id" });
-      return undefined;
-    }
-    return { user_id: user.user_id, role: user.role };
-  }
+  // The form lookups and POST /charts need chart.create. Who is logged in is set
+  // on the request by the guard (src/http/guard.ts).
+  const createOnly = { config: { permission: "chart.create" as const } };
 
   const invalidRequest = (reply: FastifyReply, issues: Issue[]) =>
     reply.code(400).send({ error: "invalid_request", issues });
 
   // ---- lookups ----
-  app.get("/form/natures", async () => chartService.listNatures());
+  app.get("/form/natures", createOnly, async () => chartService.listNatures());
 
-  app.get("/form/incident-number", async () => ({ incident_number: chartService.newIncidentNumber() }));
+  app.get("/form/incident-number", createOnly, async () => ({ incident_number: chartService.newIncidentNumber() }));
 
-  app.get<{ Querystring: Record<string, string | undefined> }>("/form/definition", async (request, reply) => {
+  app.get<{ Querystring: Record<string, string | undefined> }>("/form/definition", createOnly, async (request, reply) => {
     const q = request.query;
     const issues: Issue[] = [];
     if (q.call_type !== "clinic" && q.call_type !== "ambulance") {
@@ -107,12 +85,11 @@ export function registerChartFormRoutes(app: FastifyInstance, deps: ChartFormRou
     });
   });
 
-  app.get("/form/fields", async () => describeFields());
+  app.get("/form/fields", createOnly, async () => describeFields());
 
-  app.get("/form/trauma-causes", async () => traumaCauses.listActive());
+  app.get("/form/trauma-causes", createOnly, async () => traumaCauses.listActive());
 
-  app.get<{ Querystring: { role?: string } }>("/form/staff", async (request, reply) => {
-    if (!demoOnly(reply)) return;
+  app.get<{ Querystring: { role?: string } }>("/form/staff", createOnly, async (request, reply) => {
     const role = request.query.role;
     if (role !== undefined && !ROLES.includes(role as Role)) {
       return invalidRequest(reply, [{ field: "role", code: "invalid_option", message: `role must be one of: ${ROLES.join(", ")}` }]);
@@ -124,6 +101,7 @@ export function registerChartFormRoutes(app: FastifyInstance, deps: ChartFormRou
   app.get<{ Params: { id: number } }>(
     "/charts/:id/detail",
     {
+      config: { permission: "chart.view" },
       schema: {
         params: {
           type: "object",
@@ -133,7 +111,6 @@ export function registerChartFormRoutes(app: FastifyInstance, deps: ChartFormRou
       },
     },
     async (request, reply) => {
-      if (!demoOnly(reply)) return;
       const chart = await charts.findById(request.params.id);
       if (!chart) return reply.code(404).send({ error: "Chart not found" });
       return chart;
@@ -141,10 +118,11 @@ export function registerChartFormRoutes(app: FastifyInstance, deps: ChartFormRou
   );
 
   // ---- submit a chart ----
-  app.post("/charts", async (request, reply) => {
-    if (!demoOnly(reply)) return;
-    const actor = await demoActor(request, reply);
-    if (!actor) return;
+  app.post("/charts", createOnly, async (request, reply) => {
+    // The guard has already checked the session; this is a second line of defence
+    const user = request.currentUser;
+    if (!user) return reply.code(401).send({ error: "unauthenticated" });
+    const actor: Actor = { user_id: user.user_id, role: user.role };
 
     const parsed = parseSubmission(request.body);
     if (!parsed.ok) return reply.code(422).send({ error: "validation_failed", issues: parsed.issues });

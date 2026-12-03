@@ -15,7 +15,6 @@ export type { Role } from "../db/types.js";
 export type Language = "en" | "es";
 export type TokenPurpose = "setup" | "reset";
 
-// What the app will get back about user (never password hash)
 export interface User {
     user_id: number;
     email: string;
@@ -31,12 +30,12 @@ export interface NewUser {
     email: string;
     role: Role;
     language_preferred: Language;
-    invited_by: number | null; //Null for the first account created
+    invited_by: number | null;
 }
 
 export interface SetupDetails {
     name: string;
-    username: string | null;  //remove field all together??
+    username: string | null; 
     phone: string | null;
     password_hash: string;
 }
@@ -111,7 +110,6 @@ export function createUserRepository(db: Kysely<Database>): UserRepository {
                 .where("email", "=", email)
                 .executeTakeFirst(),
 
-        //Invite from admin: Only email, role, and language are known initially
         create: async (user: NewUser) => {
             const result = await db
                 .insertInto("users")
@@ -125,7 +123,6 @@ export function createUserRepository(db: Kysely<Database>): UserRepository {
             return Number(result.insertId);
         },
 
-        //tokenHash is the SHA-256 hash of the token in link, never token itself
         saveToken: async (userId, tokenHash, purpose, expiresAt) => {
             await db
                 .insertInto("user_tokens")
@@ -138,9 +135,6 @@ export function createUserRepository(db: Kysely<Database>): UserRepository {
                 .execute();
         },
 
-        //Marks the token as used, returns its user_id or undefined if token
-        //does not exist, was used already, or expired
-        //Checks and update happen in 1 statement so two clicks can't both succeed
         consumeToken: async (tokenHash, purpose, now) => {
             const result = await db
                 .updateTable("user_tokens")
@@ -184,7 +178,6 @@ export function createUserRepository(db: Kysely<Database>): UserRepository {
         },
 
         findByIds: async (userIds) => {
-            // "in ()" is not valid SQL, so an empty list must not reach the database.
             if (userIds.length === 0) return [];
             const rows = await db
                 .selectFrom("users")
