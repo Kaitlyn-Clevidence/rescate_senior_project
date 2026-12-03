@@ -33,7 +33,7 @@ function makeApp() {
   const unused = async () => { throw new Error("unused"); };
   const app = buildApp(
     {
-      charts: { listCharts: async () => [], getChartById: async () => undefined, listChartsByPatientId: async () => [], insertSubmitted: unused, findById: async () => undefined, findByUuid: async () => undefined },
+      charts: { listCharts: async () => [], getChartById: async () => undefined, listChartsByPatientId: async () => [], insertSubmitted: unused, findById: async () => undefined, findByUuid: async () => undefined, findNatureOfCallByDateRange: async () => [], findAmbulanceRunsByDateRange: async () => [], findClinicVisitsByDateRange: async () => [] },
       patients: { getPatientById: async () => undefined, create: unused, findCandidates: async () => [] },
     },
     { auth }

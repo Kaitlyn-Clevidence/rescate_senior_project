@@ -76,7 +76,10 @@ function setup(options: { service?: ChartService } = {}) {
         getChartById: async () => undefined, 
         listChartsByPatientId: async () => [], 
         insertSubmitted: async () => ({ chart_id: 0, chart_uuid: "" }), 
-        findById: async () => undefined, findByUuid: async () => undefined 
+        findById: async () => undefined, findByUuid: async () => undefined, 
+        findNatureOfCallByDateRange: async () => [],
+        findAmbulanceRunsByDateRange: async () => [],
+        findClinicVisitsByDateRange: async () => [],
       },
       patients: {
         getPatientById: async () => undefined, 

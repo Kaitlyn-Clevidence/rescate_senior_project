@@ -24,7 +24,8 @@ import { createAuditRepository } from "./repositories/AuditRepository.js";
 import { createAuthRepository } from "./repositories/AuthRepository.js";
 import { createSessionRepository } from "./repositories/SessionRepository.js";
 import { createAuthService } from "./services/AuthService.js";
-
+import { createReportService } from "./services/ReportService.js";
+import { reportRoutes } from "./http/routes/reportRoutes.js";
 
 const SETUP_LINK_MINUTES = 60 * 24;
 
@@ -49,6 +50,7 @@ const auth = createAuthService(
 );
 
 const charts = createChartRepository(db);
+const reportService = createReportService({ chartRepository: charts });
 const patients = createPatientRepository(db);
 const traumaCauses = createTraumaCauseRepository(db);
 const chartService = createChartService({ charts, patients, users, traumaCauses });
@@ -65,6 +67,7 @@ const app = buildApp(
   { accounts, addenda, attachments, auth},
   { chartService, charts, users, traumaCauses }
 );
+await app.register(reportRoutes, { prefix: "/reports", reportService });
 await sessions.deleteExpired(new Date());
 setInterval(() => void sessions.deleteExpired(new Date()), 60 * 60 * 1000).unref();
 try {

@@ -15,6 +15,8 @@ import { SESSION_COOKIE } from "../src/http/routes/auth.js";
 import { createChartService } from "../src/services/ChartService.js";
 import type { AuthenticatedUser, AuthService } from "../src/services/AuthService.js";
 import type { NewChart } from "../src/domain/Chart.js";
+import { reportRoutes } from "../src/http/routes/reportRoutes.js";
+import type { ReportService } from "../src/services/ReportService.js";
 
 type Role = AuthenticatedUser["role"];
 
@@ -64,6 +66,8 @@ function makeApp() {
         listCharts: async () => [], getChartById: async () => undefined, listChartsByPatientId: async () => [],
         insertSubmitted: async () => ({ chart_id: 0, chart_uuid: "" }), findById: async () => undefined,
         findByUuid: async () => undefined,
+        findNatureOfCallByDateRange: async () => [], findAmbulanceRunsByDateRange: async () => [],
+        findClinicVisitsByDateRange: async () => [],
       },
       patients: { getPatientById: async () => undefined, create: async () => { throw new Error("unused"); }, findCandidates: async () => [] },
     },
@@ -318,4 +322,33 @@ describe("the rest of the app", () => {
       await bare.ready();
     }).rejects.toThrow(/must declare config.public or config.permission/);
   });
+});
+
+describe("the insights report route", () => {
+  // Registered the same way main.ts does: after buildApp, under /reports
+  async function startWithReports() {
+    const made = start();
+    const reportService = { getDashboard: async () => ({ ok: true }) } as unknown as ReportService;
+    await made.app.register(reportRoutes, { prefix: "/reports", reportService });
+    return made;
+  }
+
+  it("needs a session", async () => {
+    const { app } = await startWithReports();
+
+    const res = await app.inject({ method: "GET", url: "/reports/dashboard" });
+
+    expect(res.statusCode).toBe(401);
+  });
+
+  it.each([["admin", 200], ["provider", 200], ["board", 200], ["trainee", 403]] as const)(
+    "gives the %s role %i",
+    async (role, status) => {
+      const { app } = await startWithReports();
+
+      const res = await app.inject({ method: "GET", url: "/reports/dashboard", ...as(role) });
+
+      expect(res.statusCode).toBe(status);
+    },
+  );
 });
