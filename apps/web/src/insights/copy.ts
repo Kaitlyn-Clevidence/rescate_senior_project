@@ -27,7 +27,7 @@ export interface Copy {
   };
   errors: {
     invalidRange: string;
-    generic: string;
+    // generic: string;
     network: string;
   };
   natureOfCall: {
@@ -83,7 +83,7 @@ const en: Copy = {
   },
   errors: {
     invalidRange: "The start date must be on or before the end date, and the range can be at most 366 days.",
-    generic: "Something went wrong loading the dashboard.",
+    //generic: "Something went wrong loading the dashboard.",
     network: "Could not reach the server. Check your connection and try again.",
   },
   natureOfCall: {
@@ -143,7 +143,7 @@ const es: Copy = {
   errors: {
     invalidRange:
       "La fecha de inicio debe ser anterior o igual a la fecha final, y el rango puede ser de 366 días como máximo.",
-    generic: "Ocurrió un problema al cargar el panel.",
+    //generic: "Ocurrió un problema al cargar el panel.",
     network: "No se pudo conectar con el servidor. Revise su conexión e inténtelo de nuevo.",
   },
   natureOfCall: {
