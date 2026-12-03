@@ -67,6 +67,8 @@ function mockRoutes(routes: Record<string, () => Response>) {
 beforeEach(() => {
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
+  // Picking a page from the menu writes ?view=... into the URL; start each test clean
+  window.history.replaceState({}, '', '/')
 })
 
 afterEach(() => {
@@ -106,7 +108,7 @@ describe('initial page', () => {
 })
 
 describe('navigation menus', () => {
-  it('links to existing sections and marks unfinished destinations unavailable', async () => {
+  it('links to existing sections', async () => {
     const user = userEvent.setup()
     render(<App />)
 
@@ -117,7 +119,7 @@ describe('navigation menus', () => {
     expect(navigation).toHaveAttribute('data-state', 'open')
     expect(within(navigation).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#preferences')
     expect(within(navigation).getByRole('button', { name: 'New Chart' })).toBeEnabled()
-    expect(within(navigation).getByRole('button', { name: 'Insights' })).toBeDisabled()
+    expect(within(navigation).getByRole('button', { name: 'Insights' })).toBeEnabled()
 
     await user.click(within(navigation).getByRole('button', { name: 'New Chart' }))
     expect(screen.getByRole('heading', { level: 1, name: 'New Chart' })).toBeInTheDocument()

@@ -4,7 +4,7 @@ import type { Permission, Session } from './auth/api'
 
 type Language = 'en' | 'es'
 type MenuState = 'closed' | 'open' | 'closing'
-type AppView = 'chart' | 'lookup'
+type AppView = 'chart' | 'lookup' | 'insights'
 
 interface AppMenusProps {
   session: Session | null
@@ -72,6 +72,9 @@ export function useAppMenus({ session, language, onLogout, onSelectView }: AppMe
     }
   }, [])
 
+  const viewLabel = (view: AppView) =>
+    view === 'chart' ? text.newChart : view === 'lookup' ? text.viewCharts : text.insights
+
   const selectView = (view: AppView) => {
     if (onSelectView) {
       return (
@@ -80,14 +83,14 @@ export function useAppMenus({ session, language, onLogout, onSelectView }: AppMe
           onSelectView(view)
           setNavigationMenuState('closing')
         }}>
-          {view === 'chart' ? text.newChart : text.viewCharts}
+          {viewLabel(view)}
         </button>
       )
     }
 
     return (
       <a className="dropdown-link" href={`/?view=${view}`} onClick={() => setNavigationMenuState('closing')}>
-        {view === 'chart' ? text.newChart : text.viewCharts}
+        {viewLabel(view)}
       </a>
     )
   }
@@ -124,12 +127,7 @@ export function useAppMenus({ session, language, onLogout, onSelectView }: AppMe
         >
           {can('chart.create') && selectView('chart')}
           {can('chart.view') && selectView('lookup')}
-          {/* TODO: Link to the insights page when the new web app adds that route. */}
-          {can('insights.view') && (
-            <button type="button" className="dropdown-link dropdown-placeholder" disabled title={text.unavailable}>
-              {text.insights}
-            </button>
-          )}
+          {can('insights.view') && selectView('insights')}
           {can('user.invite') && (
             <a className="dropdown-link" href="/invite" onClick={() => setNavigationMenuState('closing')}>
               {text.invite}

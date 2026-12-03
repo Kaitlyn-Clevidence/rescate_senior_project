@@ -9,7 +9,6 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { SetupPage } from './account/SetupPage'
-import DashboardPage from './insights/DashboardPage'
 import ThemeBridge from './theme/ThemeBridge'
 
 // The invite email links to /setup?token=...
@@ -18,8 +17,6 @@ const token = new URLSearchParams(window.location.search).get('token')
 
 function pageFor(path: string) {
   if (path === '/setup') return <ThemeBridge><SetupPage token={token} /></ThemeBridge>
-  if (path === '/invite') return <ThemeBridge><InvitePage /></ThemeBridge>
-  if (path === '/insights') return <ThemeBridge><DashboardPage /></ThemeBridge>
   return <App />
 }
 

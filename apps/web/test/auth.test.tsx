@@ -297,13 +297,29 @@ describe('what each role can reach', () => {
     expect(nav.queryByRole('link', { name: 'Invite people' })).not.toBeInTheDocument()
   })
 
-  it('gives a board member no chart pages, and says so', async () => {
+  it('gives a board member no chart pages and opens them on insights', async () => {
     const nav = await openNav('board')
 
     expect(nav.queryByRole('button', { name: 'New Chart' })).not.toBeInTheDocument()
     expect(nav.queryByRole('button', { name: 'View Charts' })).not.toBeInTheDocument()
     expect(nav.getByRole('button', { name: 'Insights' })).toBeInTheDocument()
-    expect(screen.getByText(/no pages for your role/i)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Statistics Dashboard' })).toBeInTheDocument()
+    expect(screen.queryByText(/no pages for your role/i)).not.toBeInTheDocument()
+  })
+
+  it('opens insights from the menu inside the signed-in app', async () => {
+    const u = userEvent.setup()
+    server(signedInAs('provider'))
+    render(<App />)
+
+    await u.click(await screen.findByRole('button', { name: 'Open navigation menu' }))
+    await u.click(screen.getByRole('button', { name: 'Insights' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Statistics Dashboard' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open account menu' })).toBeInTheDocument()
+    expect(window.location.search).toBe('?view=insights')
+    // The app's own language switch drives the page, so its separate picker is hidden
+    expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument()
   })
 
   it('opens a trainee on the chart form', async () => {

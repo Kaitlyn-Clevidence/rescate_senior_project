@@ -19,16 +19,19 @@ import { useThemePreference, type ThemePreference } from './theme/useThemePrefer
 import { NavBar } from './NavBar'
 import { useAppMenus } from './AppMenus'
 import { inviteCopy } from './account/copy'
+import { copy as insightsCopy } from './insights/copy'
 import './App.css'
 
 const InvitePage = lazy(() =>
   import('./account/InvitePage').then((module) => ({ default: module.InvitePage })),
 )
+// Loaded only when opened: the chart libraries are large
+const DashboardPage = lazy(() => import('./insights/DashboardPage'))
 
 type Record_ = Record<string, unknown>
 type Language = 'en' | 'es'
 type Lookup = 'patients' | 'charts'
-type View = 'lookup' | 'chart' | 'invite' | 'none'
+type View = 'lookup' | 'chart' | 'invite' | 'insights' | 'none'
 
 type CachedChart = {
   patient: Record_
@@ -210,12 +213,15 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
     const requestedView = new URLSearchParams(window.location.search).get('view')
     if (requestedView === 'chart' && session.permissions.includes('chart.create')) return 'chart'
     if (requestedView === 'lookup' && session.permissions.includes('chart.view')) return 'lookup'
+    if (requestedView === 'insights' && session.permissions.includes('insights.view')) return 'insights'
     return session.permissions.includes('chart.create') ? 'chart'
-      : session.permissions.includes('chart.view') ? 'lookup' : 'none'
+      : session.permissions.includes('chart.view') ? 'lookup'
+      : session.permissions.includes('insights.view') ? 'insights' : 'none'
   })
   const menus = useAppMenus({ session, language, onLogout, onSelectView: setView })
   const [openChartId, setOpenChartId] = useState<number | null>(null)
   const pageTitle = view === 'invite' ? inviteCopy[language].title
+    : view === 'insights' ? insightsCopy[language].title
     : view === 'chart' ? text.newChart : view === 'none' ? 'Rescate de San Carlos' : text.chart
 
   useEffect(() => {
@@ -343,12 +349,13 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
       <Box
         component="main"
         sx={{
-          width: view === 'invite' ? 'min(100% - 2rem, 520px)' : 'min(100% - 2rem, 920px)',
+          width: view === 'invite' ? 'min(100% - 2rem, 520px)'
+            : view === 'insights' ? 'min(100% - 2rem, 1400px)' : 'min(100% - 2rem, 920px)',
           mx: 'auto',
           py: { xs: 3, sm: 'clamp(1.5rem, 8vw, 5rem)' },
         }}
       >
-        {view !== 'invite' && (
+        {view !== 'invite' && view !== 'insights' && (
           <Box component="header" sx={{ mb: 4 }}>
             <Typography variant="overline" component="p" color="primary" sx={{ fontWeight: 700, letterSpacing: '0.12em', m: 0, mb: 1 }}>
               Rescate de San Carlos
@@ -382,6 +389,18 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
             }
           >
             <InvitePage language={language} />
+          </Suspense>
+        )}
+
+        {view === 'insights' && (
+          <Suspense
+            fallback={
+              <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '10rem' }}>
+                <CircularProgress aria-label={text.loading} />
+              </Box>
+            }
+          >
+            <DashboardPage language={language} />
           </Suspense>
         )}
 
