@@ -23,7 +23,17 @@ View additions  -> GET  /charts/:id/notes, GET /charts/:id/attachments, GET /att
 | Attachments logic | `apps/api/src/services/AttachmentService.ts` | Done, unit tests |
 | Attachments routes | `apps/api/src/http/routes/attachments.ts` | Done, route tests |
 | CI | `.github/workflows/main.yml` runs every migration in order | Done |
-| Frontend (add note, upload, view) | web app | Not started |
+| Frontend (add note, upload, view)  `apps/web/src/addenda/` + panel wired into the chart-detail dialog | Done, component tests |
+
+### Frontend files
+
+| File | What it does |
+|---|---|
+| `apps/web/src/addenda/api.ts` | Calls the endpoints above (`/api/...`), turns error codes into a small result type |
+| `apps/web/src/addenda/copy.ts` | All panel text in English and Spanish |
+| `apps/web/src/addenda/ChartAddenda.tsx` | The Notes & attachments panel: lists them, add-note form, file upload |
+| `apps/web/test/chartAddenda.test.tsx` | Component tests with a faked `fetch` |
+| `apps/web/src/chartForm/ChartDetailDialog.tsx` | One-line wiring: renders `<ChartAddenda>` under the chart detail |
 
 ## Rules
 
@@ -45,7 +55,7 @@ View additions  -> GET  /charts/:id/notes, GET /charts/:id/attachments, GET /att
 | `reason` | Why it was added (e.g. "Follow-up", "Correction"), up to 255 characters |
 | `date_added` | Set by MySQL |
 
-### `attachments` (from 0002, new columns from 0006)
+### `attachments` (from 0002, new columns from 0009)
 
 | Column | Notes |
 |---|---|
@@ -58,7 +68,7 @@ View additions  -> GET  /charts/:id/notes, GET /charts/:id/attachments, GET /att
 | `size_bytes` | **New in 0006.** File size |
 | `uploaded_by` | Who uploaded it. `null` until login exists |
 | `time_captured` | When the photo was taken, if the device sent it |
-| `uploaded_at` | **New in 0006.** When it was added to the chart. Set by MySQL |
+| `uploaded_at` | **New in 0009.** When it was added to the chart. Set by MySQL |
 
 
 ## Files and storage
@@ -144,24 +154,15 @@ The web app can show a photo with `<img src="/api/attachments/<uuid>">`
 
 ## Testing it locally
 
-1. Run migrations 0005 and 0009 on your local database.
-2. From `apps/api`, run `npm run dev`.
-3. Mark a chart as submitted: `UPDATE charts SET submitted_at = NOW() WHERE chart_id = 1;`
-4. Add a note:
-   ```powershell
-   Invoke-RestMethod -Method Post -Uri http://localhost:3000/charts/1/notes -ContentType "application/json" -Body '{"note":"Reviewed photo","reason":"Follow-up"}'
-   ```
-5. Upload a photo:
-   ```powershell
-   curl.exe -F "file=@C:\path\to\photo.jpg" http://localhost:3000/charts/1/attachments
-   ```
-   The file appears in `apps/api/attachments/`.
-6. Open `http://localhost:3000/charts/1/notes` and `http://localhost:3000/charts/1/attachments` in a browser to see them.
+The easiest way is through the web app, since the routes now require a logged-in user.
 
-## To-Do
+1. Start the database (`docker compose up -d`), run **all** migrations (`0001`–`0010`) on a fresh database, then the seed.
+2. Start the API (`apps/api`, `npm run dev`) and the web app (`apps/web`, `npm run dev`).
+3. Sign in with an admin account (create one using setup flow, or create local seed copy)
+4. Click **New chart**, fill it out, and submit it — submitting sets `submitted_at`, so the chart can be added
+5. Look that chart up, open it, and use the **Notes & attachments** panel to add a note and upload a photo/PDF. Uploaded files land in `apps/api/attachments/`.
+6. Opening an unsubmitted (seeded) chart shows the "can be added once submitted" message instead of the forms.
 
-| Item | Notes |
-|---|---|
-| **Login check on downloads** | Anyone with an attachment's UUID can download it, and these are patient photos. Must be locked to logged-in users before real data goes in. Commented in `attachments.ts` |
-| **Who added it** | `user_id` / `uploaded_by` are `null` until login exists. Commented in both route files |
-| **Cloud storage** | Local folder for now. Moving means a new `StorageService`; nothing else changes |
+### Done 
+- **Login check on downloads** — `GET /attachments/:uuid` (and the list routes) now require `chart.view`, so attachments are behind login.
+- **Who added it** — `user_id` / `uploaded_by` are now set from the logged-in user.
