@@ -53,13 +53,14 @@ const charts = createChartRepository(db);
 const reportService = createReportService({ chartRepository: charts });
 const patients = createPatientRepository(db);
 const traumaCauses = createTraumaCauseRepository(db);
-const chartService = createChartService({ charts, patients, users, traumaCauses });
+const storage = createLocalStorage(config.attachmentsDir);
+const chartService = createChartService({ charts, patients, users, traumaCauses, storage });
 const addendumRepository = createAddendumRepository(db);
 const addenda = createAddendumService(addendumRepository);
 const attachments = createAttachmentService(
   addendumRepository,
   createAttachmentRepository(db),
-  createLocalStorage(config.attachmentsDir)
+  storage
 );
 
 const app = buildApp(

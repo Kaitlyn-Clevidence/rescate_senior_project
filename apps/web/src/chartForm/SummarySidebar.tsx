@@ -162,7 +162,19 @@ export function SummarySidebar({ state, natures, language, update,
   )
 
   return (
-    <Card variant="outlined" component="aside" sx={{ bgcolor: 'action.hover', position: { sm: 'sticky' }, top: { sm: 16 } }}>
+    <Card
+      variant="outlined"
+      component="aside"
+      className="form-sidebar"
+      sx={{
+        bgcolor: 'action.hover',
+        // stays in view beside the form, and scrolls on its own when it is taller than the screen
+        position: { lg: 'sticky' },
+        top: { lg: 16 },
+        maxHeight: { lg: 'calc(100vh - 2rem)' },
+        overflowY: 'auto',
+      }}
+    >
       <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
         <Stack spacing={0.5}>
 

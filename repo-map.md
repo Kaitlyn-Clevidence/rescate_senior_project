@@ -88,6 +88,7 @@ README.md             the short version of setup and layout
 | `0008_unique_incident_number.sql` | no two charts share an incident number |
 | `0009_edit_attachments.sql` | attachment upload details |
 | `0010_sessions.sql` | **(new 2026-12-01)** `sessions` table; `failed_login_attempts` and `locked_until` on `users` |
+| `0011_chart_search_indexes.sql` | indexes for the View Charts search: `charts.encounter_date`, `patients(last_name, first_name)` |
 
 Run `0010` by itself on a database that already has the earlier ones; running a migration twice fails.
 

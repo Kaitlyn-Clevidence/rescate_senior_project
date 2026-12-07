@@ -63,13 +63,13 @@ function makeApp() {
   const app = buildApp(
     {
       charts: {
-        listCharts: async () => [], getChartById: async () => undefined, listChartsByPatientId: async () => [],
+        listCharts: async () => [], searchCharts: async () => ({ items: [], total: 0 }), getChartById: async () => undefined, listChartsByPatientId: async () => [],
         insertSubmitted: async () => ({ chart_id: 0, chart_uuid: "" }), findById: async () => undefined,
         findByUuid: async () => undefined,
         findNatureOfCallByDateRange: async () => [], findAmbulanceRunsByDateRange: async () => [],
         findClinicVisitsByDateRange: async () => [],
       },
-      patients: { getPatientById: async () => undefined, create: async () => { throw new Error("unused"); }, findCandidates: async () => [] },
+      patients: { getPatientById: async () => undefined, create: async () => { throw new Error("unused"); }, findCandidates: async () => [], searchByName: async () => [] },
     },
     {
       auth,

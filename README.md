@@ -10,7 +10,7 @@ Browser (React + Vite)  →  Fastify routes  →  Repositories (Kysely)  →  My
 
 ## Current Status
 
-- **Database:** MySQL 8.4 in Docker. The SQL files in `apps/api/migrations/` create all the tables (patients, charts, and the chart sections, notes, attachments, audit log and more), and the seed files in `apps/api/seeds/` add sample data (today: 4 patients and 16 charts). Setup runs every migration and then every seed file, in order (see step 4 below).
+- **Database:** MySQL 8.4 in Docker. The SQL files in `apps/api/migrations/` create all the tables (patients, charts, and the chart sections, notes, attachments, audit log and more), and the seed files in `apps/api/seeds/` add sample data (today: 4 patients and 16 charts from `001`, plus 48 demo patients and about 460 charts from `002` for the insights dashboard). Setup runs every migration and then every seed file, in order (see step 4 below).
 - **API (`apps/api`):** Fastify with Kysely for queries.
   - `GET /charts` and `GET /charts/:id`
   - `GET /patients/:id`

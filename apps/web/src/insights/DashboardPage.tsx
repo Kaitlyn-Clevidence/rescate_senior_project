@@ -1,22 +1,15 @@
 // Author(s): Sophia Koshy
 // Start date: 2026-12-1
-// Last updated: 2026-12-1
+// Last updated: 2026-12-6
 // P5: MVP
 // Purpose: Main dashboard view for insights
-
-// npm install @mui/material @emotion/react @emotion/styled @mui/x-date-pickers @mui/x-charts dayjs
-// npm install @mui/x-charts @mui/x-date-pickers dayjs @emotion/react @emotion/styled
-// npm install @mui/x-charts @mui/x-date-pickers dayjs
-
-//NatureOfCall, PatientAverageTime, TotalTraffic, AmbulanceAverageTime, copy.ts, api,ts
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dayjs, { type Dayjs } from "dayjs";
 import "dayjs/locale/es";
-import { Alert, Box, Button, Container, MenuItem, Stack, TextField, Typography } from "@mui/material";
-import { DatePicker } from "@mui/x-date-pickers/DatePicker";
-import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { PageHeader } from "../layout/PageHeader";
+import { Alert, Box, Button, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { DateField } from "../components/DateField";
 import { ApiError, getDashboard, type DashboardReport } from "./api";
 import { copy, DEFAULT_LANGUAGE, LANGUAGES, type Language } from "./copy";
 import { NatureOfCall } from "./NatureOfCall";
@@ -80,30 +73,27 @@ export default function Dashboard({ language: shellLanguage }: { language?: Lang
         : null;
 
   return (
-    <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={language}>
-      <Container maxWidth="xl" sx={{ py: 3 }}>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2, justifyContent: "space-between" }}>
-          <Box>
-            <Typography variant="h4" component="h1">
-              {t.title}
-            </Typography>
-            <Typography color="text.secondary">{t.subtitle}</Typography>
-          </Box>
-
+      <Box>
+        <PageHeader
+          title={t.title}
+          subtitle={t.subtitle}
+          actions={(
           <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
-            <DatePicker
+            <DateField
+              size="small"
+              fullWidth={false}
               label={t.filters.from}
-              value={start}
-              maxDate={end}
-              onChange={(v) => v && setRange((r) => ({ ...r, start: v.startOf("day") }))}
-              slotProps={{ textField: { size: "small" } }}
+              value={start.format(DATE_FORMAT)}
+              max={end.format(DATE_FORMAT)}
+              onChange={(v) => v && setRange((r) => ({ ...r, start: dayjs(v) }))}
             />
-            <DatePicker
+            <DateField
+              size="small"
+              fullWidth={false}
               label={t.filters.to}
-              value={end}
-              minDate={start}
-              onChange={(v) => v && setRange((r) => ({ ...r, end: v.startOf("day") }))}
-              slotProps={{ textField: { size: "small" } }}
+              value={end.format(DATE_FORMAT)}
+              min={start.format(DATE_FORMAT)}
+              onChange={(v) => v && setRange((r) => ({ ...r, end: dayjs(v) }))}
             />
             <Button variant="text" onClick={reset}>
               {t.filters.reset}
@@ -125,7 +115,8 @@ export default function Dashboard({ language: shellLanguage }: { language?: Lang
               </TextField>
             )}
           </Stack>
-        </Stack>
+          )}
+        />
 
         {!rangeInvalid && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -155,7 +146,6 @@ export default function Dashboard({ language: shellLanguage }: { language?: Lang
           <PatientAverageTime data={report?.providerTime} loading={loading} t={t} locale={locale} />
           <TotalTraffic data={report?.patientTraffic} loading={loading} t={t} locale={locale} />
         </Box>
-      </Container>
-    </LocalizationProvider>
+      </Box>
   );
 }

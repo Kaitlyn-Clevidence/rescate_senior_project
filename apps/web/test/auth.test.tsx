@@ -243,12 +243,12 @@ describe('when someone is already signed in', () => {
     await u.click(screen.getByRole('button', { name: 'View Charts' }))
     expect(window.location.pathname).toBe('/')
     expect(window.location.search).toBe('?view=lookup')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Patient Chart' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Charts' })).toBeInTheDocument()
 
     unmount()
     server(signedInAs('admin', 'Ada Admin'))
     render(<App />)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Patient Chart' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Charts' })).toBeInTheDocument()
   })
 
   it('does not expose the invite form to a signed-in user without invite permission', async () => {
@@ -362,16 +362,12 @@ describe('signing out', () => {
 describe('when the session ends while the app is open', () => {
   it('shows the sign-in page with a notice, and wipes the last search from the device', async () => {
     const u = userEvent.setup()
-    server({ ...signedInAs('admin'), 'GET /api/charts/2': () => json({ error: 'unauthenticated' }, 401) })
+    server({ ...signedInAs('admin'), 'GET /api/charts/search?sort=date-desc&limit=25&offset=0': () => json({ error: 'unauthenticated' }, 401) })
     localStorage.setItem('rescate:last-record', '{"patient":{}}')
     render(<App />)
 
     await u.click(await screen.findByRole('button', { name: 'Open navigation menu' }))
     await u.click(screen.getByRole('button', { name: 'View Charts' }))
-    await u.selectOptions(screen.getByRole('combobox'), 'charts')
-    await u.clear(screen.getByRole('textbox'))
-    await u.type(screen.getByRole('textbox'), '2')
-    await u.click(screen.getByRole('button', { name: 'See Patient Chart' }))
 
     expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(/session ended/i)

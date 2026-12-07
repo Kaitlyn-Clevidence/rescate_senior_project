@@ -1,6 +1,6 @@
 // Author(s): Sophia Koshy  
 // Start date: 2026-12-1
-// Last updated: 2026-12-1
+// Last updated: 2026-12-6
 // P5: MVP
 // Purpose: holds the card frame, loading bar, empty state and CSV/PDF buttons,
 //  so the four chart files don't repeat that code.
@@ -22,7 +22,7 @@ export function ChartCard({ title, description, loading, isEmpty, t, children }:
   return (
     <Card variant="outlined" sx={{ height: "100%" }}>
       <CardContent>
-        <Typography variant="h6" component="h2">
+        <Typography variant="h5" component="h2">
           {title}
         </Typography>
         {description && (

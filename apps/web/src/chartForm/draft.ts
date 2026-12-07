@@ -1,5 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
+// Updated: 12-06-2026
 // P5: MVP
 // Purpose: keeps an unfinished chart on device so a closed tab or a dropped
 // connection does not lose it. 
@@ -66,7 +67,9 @@ export function loadDraft(now: number = Date.now(), owner: number | null = null)
       clearDraft()
       return null
     }
-    return { state: parsed.state, savedAt: parsed.savedAt }
+    // drafts saved before notes existed have no notes list
+    const notes = Array.isArray(parsed.state.notes) ? parsed.state.notes.filter((n): n is string => typeof n === 'string') : []
+    return { state: { ...parsed.state, notes }, savedAt: parsed.savedAt }
   } catch {
     clearDraft()
     return null

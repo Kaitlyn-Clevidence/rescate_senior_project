@@ -1,6 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
-// Last updated: 12-01-2026
+// Last updated: 12-06-2026
 // P5: MVP
 // Purpose: the routes the chart form uses: the lookups it fills its pick lists
 // from, and the route that submits a chart. The routes only translate HTTP to
@@ -12,18 +12,21 @@
 //   GET  /form/fields           every field of every section: type, choices, limits
 //   GET  /form/trauma-causes    the trauma cause pick list
 //   GET  /form/staff            active staff (the crew picker)
-//   POST /charts                submit a chart, as the logged-in user
+//   POST /charts                submit a chart, as the logged-in user. JSON, or
+//                               multipart (chart JSON + files) to save notes/files with it
 //   GET  /charts/:id/detail     a saved chart with every section
 //
 // Every route needs a login (see src/http/guard.ts). The lookups and POST /charts
 // need the chart.create permission; reading a saved chart needs chart.view.
 
+import multipart from "@fastify/multipart";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { NATURES_OF_CALL, type CallType, type NatureOfCall } from "../../domain/Chart.js";
 import type { ChartRepository } from "../../repositories/ChartRepository.js";
 import type { TraumaCauseRepository } from "../../repositories/TraumaCauseRepository.js";
 import type { Role, UserRepository } from "../../repositories/UserRepository.js";
-import type { ChartService, Actor } from "../../services/ChartService.js";
+import { MAX_ATTACHMENT_BYTES } from "../../services/AttachmentService.js";
+import { MAX_FILES, type ChartService, type Actor } from "../../services/ChartService.js";
 import { ForbiddenError, ValidationError, type Issue } from "../../services/errors.js";
 import { describeFields, parseSubmission } from "../submissionParser.js";
 
@@ -118,36 +121,70 @@ export function registerChartFormRoutes(app: FastifyInstance, deps: ChartFormRou
   );
 
   // ---- submit a chart ----
-  app.post("/charts", createOnly, async (request, reply) => {
-    // The guard has already checked the session; this is a second line of defence
-    const user = request.currentUser;
-    if (!user) return reply.code(401).send({ error: "unauthenticated" });
-    const actor: Actor = { user_id: user.user_id, role: user.role };
+  app.register(async (scope) => {
+    await scope.register(multipart, { limits: { fileSize: MAX_ATTACHMENT_BYTES, files: MAX_FILES, fields: 2 } });
+    scope.post("/charts", createOnly, async (request, reply) => {
+      const user = request.currentUser;
+      if (!user) return reply.code(401).send({ error: "unauthenticated" });
+      const actor: Actor = { user_id: user.user_id, role: user.role };
 
-    const parsed = parseSubmission(request.body);
-    if (!parsed.ok) return reply.code(422).send({ error: "validation_failed", issues: parsed.issues });
+      let raw: unknown = request.body;
+      const files: { data: Buffer; originalName: string | null }[] = [];
+      if (request.isMultipart()) {
+        let chartField: string | undefined;
+        try {
+          for await (const part of request.parts()) {
+            if (part.type === "file") files.push({ data: await part.toBuffer(), originalName: part.filename || null });
+            else if (part.fieldname === "chart" && typeof part.value === "string") chartField = part.value;
+          }
+        } catch (error) {
+          const code = (error as { code?: string }).code;
+          if (code === "FST_REQ_FILE_TOO_LARGE") return reply.code(413).send({ error: "file_too_large" });
+          if (code === "FST_FILES_LIMIT") return reply.code(413).send({ error: "too_many_files" });
+          throw error;
+        }
+        try {
+          raw = chartField === undefined ? undefined : JSON.parse(chartField);
+        } catch {
+          return reply.code(400).send({ error: "invalid_request", message: "The chart field is not valid JSON" });
+        }
+      }
 
-    try {
-      const result = await chartService.submit(actor, parsed.value);
-      if (result.status === "saved") return reply.code(201).send(result);
-      return reply.code(200).send(result);
-    } catch (error) {
-      if (error instanceof ValidationError) {
-        return reply.code(422).send({ error: "validation_failed", issues: error.issues });
+      let notes: string[] | undefined;
+      if (raw && typeof raw === "object" && !Array.isArray(raw) && "notes" in raw) {
+        const { notes: rawNotes, ...rest } = raw as Record<string, unknown>;
+        if (!Array.isArray(rawNotes) || rawNotes.some((n) => typeof n !== "string")) {
+          return reply.code(422).send({ error: "validation_failed", issues: [{ field: "notes", code: "invalid_type", message: "notes must be a list of text" }] });
+        }
+        notes = rawNotes as string[];
+        raw = rest;
       }
-      if (error instanceof ForbiddenError) {
-        return reply.code(403).send({ error: "forbidden", message: error.message });
+
+      const parsed = parseSubmission(raw);
+      if (!parsed.ok) return reply.code(422).send({ error: "validation_failed", issues: parsed.issues });
+
+      try {
+        const result = await chartService.submit(actor, parsed.value, { notes, files });
+        if (result.status === "saved") return reply.code(201).send(result);
+        return reply.code(200).send(result);
+      } catch (error) {
+        if (error instanceof ValidationError) {
+          return reply.code(422).send({ error: "validation_failed", issues: error.issues });
+        }
+        if (error instanceof ForbiddenError) {
+          return reply.code(403).send({ error: "forbidden", message: error.message });
+        }
+        const errno = (error as { errno?: number }).errno;
+        if (errno !== undefined && DATABASE_REJECTED.has(errno)) {
+          request.log.warn({ errno }, "the database rejected a chart value the checks let through");
+          return reply.code(422).send({
+            error: "database_rejected_value",
+            message: "The database did not accept one of the values in this chart",
+          });
+        }
+        request.log.error(error);
+        return reply.code(500).send({ error: "internal_error", message: "The chart could not be saved" });
       }
-      const errno = (error as { errno?: number }).errno;
-      if (errno !== undefined && DATABASE_REJECTED.has(errno)) {
-        request.log.warn({ errno }, "the database rejected a chart value the checks let through");
-        return reply.code(422).send({
-          error: "database_rejected_value",
-          message: "The database did not accept one of the values in this chart",
-        });
-      }
-      request.log.error(error);
-      return reply.code(500).send({ error: "internal_error", message: "The chart could not be saved" });
-    }
+    });
   });
 }

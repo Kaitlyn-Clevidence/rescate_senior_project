@@ -7,10 +7,12 @@
 // The token comes from the link (?token=...)
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Paper, Stack, TextField } from '@mui/material'
 import { completeSetup, type SetupError } from './api'
 import { copy, type Language } from './copy'
 import { useThemePreference } from '../theme/useThemePreference'
+import { PageHeader } from '../layout/PageHeader'
+import { PAGE_PADDING, PAGE_WIDTH } from '../layout/pageWidth'
 import { NavBar } from '../NavBar'
 
 // Same rule as the backend (AccountService MIN_PASSWORD_LENGTH)
@@ -86,11 +88,12 @@ export function SetupPage ({token}: {token: string | null}) {
         theme={theme}
         onThemeChange={setTheme}
       />
-      <Box component="main" sx={{ width: 'min(100% - 2rem, 520px)', mx: 'auto', py: { xs: 3, sm: 6 } }}>
+      <Box component="main" sx={{ width: PAGE_WIDTH.narrow, mx: 'auto', py: PAGE_PADDING }}>
+        <PageHeader
+          title={isDone ? text.doneTitle : text.title}
+          subtitle={token && !isDone ? text.intro : undefined}
+        />
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 4 } }}>
-          <Typography variant="h4" component="h1" sx={{ mb: 2 }}>
-            {isDone ? text.doneTitle : text.title}
-          </Typography>
 
           {/* No token in the link: nothing to set up */}
           {!token && <Alert severity="error">{text.errors.missingLink}</Alert>}
@@ -104,8 +107,6 @@ export function SetupPage ({token}: {token: string | null}) {
 
           {token && !isDone && (
             <>
-              <Typography color="text.secondary" sx={{ mb: 3 }}>{text.intro}</Typography>
-
               {error && <Alert severity="error" sx={{ mb: 2 }}>{text.errors[error]}</Alert>}
 
               <Stack component="form" spacing={2.5} noValidate onSubmit={submit}>

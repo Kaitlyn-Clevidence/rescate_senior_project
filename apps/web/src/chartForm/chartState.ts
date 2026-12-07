@@ -1,5 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
+// Updated: 12-06-2026
 // P5: MVP
 // Purpose: the chart draft and how that becomes the request the API wants
 
@@ -27,6 +28,7 @@ export interface DraftState {
   ambulance: Record<string, unknown>
   sections: Record<string, unknown>
   extraSections: string[] 
+  notes: string[] // notes written with the chart; saved right after it is submitted
 }
 
 export function localDateTimeValue(date: Date): string {
@@ -51,6 +53,7 @@ export function emptyDraft(now: Date = new Date()): DraftState {
     ambulance: {},
     sections: {},
     extraSections: [],
+    notes: [],
   }
 }
 
@@ -133,6 +136,8 @@ export function buildSubmission(state: DraftState, definition: FormDefinition | 
   }
   if (state.callType === 'clinic') submission.clinic = cleanObject(state.clinic)
   else submission.ambulance = cleanObject(state.ambulance)
+  const notes = state.notes.map((n) => n.trim()).filter((n) => n !== '')
+  if (notes.length > 0) submission.notes = notes
   if (state.incidentNumber.trim() !== '') submission.incident_number = state.incidentNumber.trim()
   if (definition?.requires_trauma_cause && state.traumaCauseId !== null) {
     submission.trauma_cause_id = state.traumaCauseId

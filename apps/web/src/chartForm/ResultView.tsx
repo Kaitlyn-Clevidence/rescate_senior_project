@@ -1,5 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
+// Updated: 12-06-2026
 // P5: MVP
 // Purpose: what the user sees after submitting: saved (and the chart read back
 // from the server), or a practice chart that was checked and discarded.
@@ -65,7 +66,7 @@ export function ChartDetailView({ chart, language, hideTitle }: { chart: ChartDe
   const natureName = nature ? (language === 'es' ? nature.label_es : nature.label_en) : chart.nature_of_call
   return (
     <Stack spacing={2} aria-label={text.savedChart} component="section">
-      {!hideTitle && <Typography variant="h6" component="h2">{text.savedChart} #{chart.chart_id}</Typography>}
+      {!hideTitle && <Typography variant="h5" component="h2">{text.savedChart} #{chart.chart_id}</Typography>}
       <Card variant="outlined"><CardContent>
         <Fields
           section="chart"
@@ -79,11 +80,11 @@ export function ChartDetailView({ chart, language, hideTitle }: { chart: ChartDe
           }}
         />
       </CardContent></Card>
-      <Typography variant="subtitle1" component="h3">{text.patient}</Typography>
+      <Typography variant="h6" component="h3">{text.patient}</Typography>
       <Card variant="outlined"><CardContent><Fields section="new_patient" data={withAge(chart.patient, chart.encounter_date, language)} language={language} /></CardContent></Card>
       {(chart.clinic || chart.ambulance) && (
         <>
-          <Typography variant="subtitle1" component="h3">{text.visit}</Typography>
+          <Typography variant="h6" component="h3">{text.visit}</Typography>
           <Card variant="outlined"><CardContent>
             <Fields section={chart.clinic ? 'clinic' : 'ambulance'} data={(chart.clinic ?? chart.ambulance) as Record<string, unknown>} language={language} />
           </CardContent></Card>
@@ -91,7 +92,7 @@ export function ChartDetailView({ chart, language, hideTitle }: { chart: ChartDe
       )}
       {chart.narrative && (
         <>
-          <Typography variant="subtitle1" component="h3">{text.narrative}</Typography>
+          <Typography variant="h6" component="h3">{text.narrative}</Typography>
           <Typography sx={{ whiteSpace: 'pre-wrap' }}>{chart.narrative}</Typography>
         </>
       )}
@@ -99,7 +100,7 @@ export function ChartDetailView({ chart, language, hideTitle }: { chart: ChartDe
         const rows = Array.isArray(value) ? (value as Record<string, unknown>[]) : [value as Record<string, unknown>]
         return (
           <div key={section}>
-            <Typography variant="subtitle1" component="h3">{sectionTitle(section, language)}</Typography>
+            <Typography variant="h6" component="h3">{sectionTitle(section, language)}</Typography>
             <Stack spacing={1}>
               {rows.map((row, i) => (
                 <Card variant="outlined" key={i}><CardContent>

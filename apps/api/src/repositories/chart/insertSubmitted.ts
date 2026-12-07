@@ -10,6 +10,7 @@ import type { Kysely } from "kysely";
 import type { Database } from "../../db/types.js";
 import type { NewChart, PatientRef } from "../../domain/Chart.js";
 import { allowedSections } from "../../domain/sections.js";
+import { insertAttachment } from "../attachmentWriter.js";
 import { insertedId } from "../helpers.js";
 import { insertPatient } from "../patientWriter.js";
 import {
@@ -104,6 +105,23 @@ export async function insertSubmittedChart(
     if (s.physical_exam) await writePhysicalExam(trx, id, s.physical_exam);
     if (s.assessments) await writeAssessment(trx, id, s.assessments);
     if (s.consent_forms) await writeConsentForms(trx, id, s.consent_forms, chart.created_by);
+
+    for (const n of chart.notes ?? []) {
+      await trx
+        .insertInto("notes")
+        .values({ chart_id: id, user_id: chart.created_by, note: n.note, reason: n.reason })
+        .execute();
+    }
+    for (const a of chart.attachments ?? []) {
+      await insertAttachment(trx, {
+        chart_id: id,
+        storage_key: a.storage_key,
+        file_type: a.file_type,
+        original_name: a.original_name,
+        size_bytes: a.size_bytes,
+        uploaded_by: chart.created_by,
+      });
+    }
 
     return id;
   });

@@ -42,7 +42,12 @@ export function NavBar({
   const text = copy[language]
 
   return (
-    <Box component="header" className="topbar" sx={{ bgcolor: 'action.selected', color: 'text.primary' }}>
+    <Box component="header" className="topbar" sx={{
+        // opaque, so page content doesn't show through when it scrolls underneath
+        bgcolor: 'background.default',
+        backgroundImage: (theme) => `linear-gradient(${theme.palette.action.selected}, ${theme.palette.action.selected})`,
+        color: 'text.primary',
+      }}>
       {navigation}
       <BrandLogo />
       <span className="brand-name">Rescate de San Carlos</span>

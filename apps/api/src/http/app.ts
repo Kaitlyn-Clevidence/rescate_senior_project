@@ -8,7 +8,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import cookie from "@fastify/cookie";
 
-import type { ChartRepository } from "../repositories/ChartRepository.js";
+import type { ChartRepository, ChartSort } from "../repositories/ChartRepository.js";
 import type { PatientRepository } from "../repositories/PatientRepository.js";
 import type { AddendumService } from "../services/AddendumService.js"
 import type { AuthService } from "../services/AuthService.js";
@@ -58,6 +58,34 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
     return repositories.charts.listCharts();
   });
 
+  app.get<{ Querystring: { q?: string; from?: string; to?: string; sort?: ChartSort; limit: number; offset: number } }>(
+    "/charts/search",
+    {
+      config: { permission: "chart.view" },
+      schema: {
+        querystring: {
+          type: "object",
+          properties: {
+            q: { type: "string", maxLength: 100 },
+            from: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+            to: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+            sort: { type: "string", enum: ["date-desc", "date-asc", "name-asc", "name-desc"], default: "date-desc" },
+            limit: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+            offset: { type: "integer", minimum: 0, default: 0 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { q = "", from, to, sort = "date-desc", limit, offset } = request.query;
+      if (from && to && from > to) {
+        return reply.code(400).send({ error: "The start date is after the end date" });
+      }
+      const tokens = q.trim().split(/\s+/).filter(Boolean).slice(0, 8);
+      return repositories.charts.searchCharts({ tokens, from, to, sort, limit, offset });
+    },
+  );
+
   // Get one chart
   app.get<{ Params: { id: number } }>(
     "/charts/:id",
@@ -88,6 +116,25 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
       }
 
       return chart;
+    }
+  );
+
+  app.get<{ Querystring: { q: string } }>(
+    "/patients/search",
+    {
+      config: { permission: "chart.view" },
+      schema: {
+        querystring: {
+          type: "object",
+          required: ["q"],
+          properties: { q: { type: "string", maxLength: 200 } },
+        },
+      },
+    },
+    async (request) => {
+      const tokens = request.query.q.trim().split(/\s+/).filter(Boolean).slice(0, 8);
+      if (tokens.length === 0) return [];
+      return repositories.patients.searchByName(tokens);
     }
   );
 

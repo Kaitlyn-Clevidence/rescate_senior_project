@@ -7,7 +7,8 @@
 // Only a signed-in admin can send an invite: the API answers 401 or 403 to anyone else
 
 import { useState, type FormEvent } from 'react'
-import { Alert, Button, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Button, MenuItem, Paper, Stack, TextField } from '@mui/material'
+import { PageHeader } from '../layout/PageHeader'
 import { sendInvite, type InviteError } from './api'
 import { inviteCopy, type Language, type Role } from './copy'
 
@@ -55,10 +56,9 @@ export function InvitePage({ language }: InvitePageProps) {
     }
   }
   return (
+    <>
+    <PageHeader title={text.title} subtitle={text.intro} />
     <Paper variant="outlined" sx={{ p: { xs: 2, sm: 4 } }}>
-      <Typography variant="h4" component="h1" sx={{ mb: 2 }}>{text.title}</Typography>
-      <Typography color="text.secondary" sx={{ mb: 3 }}>{text.intro}</Typography>
-
       {success && (
         <Alert severity="success" role="status" sx={{ mb: 2 }}>
           {success.resent ? text.resent(success.email) : text.sent(success.email)}
@@ -103,5 +103,6 @@ export function InvitePage({ language }: InvitePageProps) {
         </Button>
       </Stack>
     </Paper>
+    </>
   )
 }

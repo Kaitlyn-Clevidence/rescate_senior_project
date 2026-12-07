@@ -42,9 +42,63 @@ describe("ChartRepository", () => {
 
     const { sql, parameters } = queries[0];
     expect(sql).toContain("from `charts` inner join `patients`");
-    expect(sql).toContain("concat(patients.first_name, ' ', patients.last_name) as `patient_name`");
+    expect(sql).toContain("TRIM(CONCAT_WS(' ', patients.first_name, patients.last_name)) as `patient_name`");
     expect(sql).toContain("order by `charts`.`encounter_date` desc");
     expect(parameters).toEqual([]);
+  });
+
+  describe("searchCharts", () => {
+    const search = { tokens: [], sort: "date-desc" as const, limit: 25, offset: 0 };
+
+    it("pages in the database and counts the matches", async () => {
+      const { db, queries } = makeDb();
+
+      const result = await createChartRepository(db).searchCharts(search);
+
+      expect(result).toEqual({ items: [], total: 0 });
+      expect(queries).toHaveLength(2);
+      expect(queries[0].sql).toContain("order by `charts`.`encounter_date` desc, `charts`.`chart_id` desc limit ? offset ?");
+      expect(queries[0].parameters).toEqual([25, 0]);
+      expect(queries[1].sql).toContain("COUNT(*)");
+      expect(queries[1].sql).not.toContain("limit");
+    });
+
+    it("sorts by patient name, with chart id as the tie-break", async () => {
+      const { db, queries } = makeDb();
+
+      await createChartRepository(db).searchCharts({ ...search, sort: "name-desc" });
+
+      expect(queries[0].sql).toContain(
+        "order by `patients`.`last_name` desc, `patients`.`first_name` desc, `charts`.`chart_id` desc",
+      );
+    });
+
+    it("applies the date range and the search words to the page and the count", async () => {
+      const { db, queries } = makeDb();
+
+      await createChartRepository(db).searchCharts({
+        ...search, tokens: ["ana", "34"], from: "2026-01-01", to: "2026-02-01",
+      });
+
+      for (const { sql, parameters } of queries) {
+        expect(sql).toContain("`charts`.`encounter_date` >= ?");
+        expect(sql).toContain("DATE_ADD(?, INTERVAL 1 DAY)");
+        expect(sql).toContain("SOUNDEX(");
+        expect(sql).toContain("estimated_age");
+        expect(parameters).toContain("2026-02-01");
+        expect(parameters).toContain("%ana%");
+        expect(parameters).toContain(34);
+      }
+    });
+
+    it("escapes LIKE wildcards and never puts the words into the SQL text", async () => {
+      const { db, queries } = makeDb();
+
+      await createChartRepository(db).searchCharts({ ...search, tokens: ["100%_'; DROP TABLE charts"] });
+
+      expect(queries[0].sql).not.toContain("DROP");
+      expect(queries[0].parameters).toContain("%100\\%\\_'; DROP TABLE charts%");
+    });
   });
 
   it("looks up one chart with the id as a parameter", async () => {
