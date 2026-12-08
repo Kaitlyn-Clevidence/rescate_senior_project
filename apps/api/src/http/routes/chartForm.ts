@@ -28,6 +28,7 @@ import type { Role, UserRepository } from "../../repositories/UserRepository.js"
 import { MAX_ATTACHMENT_BYTES } from "../../services/AttachmentService.js";
 import { MAX_FILES, type ChartService, type Actor } from "../../services/ChartService.js";
 import { ForbiddenError, ValidationError, type Issue } from "../../services/errors.js";
+import { originOf } from "../origin.js";
 import { describeFields, parseSubmission } from "../submissionParser.js";
 
 export interface ChartFormRouteDeps {
@@ -58,7 +59,8 @@ export function registerChartFormRoutes(app: FastifyInstance, deps: ChartFormRou
     reply.code(400).send({ error: "invalid_request", issues });
 
   // ---- lookups ----
-  app.get("/form/natures", createOnly, async () => chartService.listNatures());
+  // Labels only, no patient data, so any role may read them (the dashboard needs them too).
+  app.get("/form/natures", { config: { permission: "lookup.view" } }, async () => chartService.listNatures());
 
   app.get("/form/incident-number", createOnly, async () => ({ incident_number: chartService.newIncidentNumber() }));
 
@@ -164,7 +166,7 @@ export function registerChartFormRoutes(app: FastifyInstance, deps: ChartFormRou
       if (!parsed.ok) return reply.code(422).send({ error: "validation_failed", issues: parsed.issues });
 
       try {
-        const result = await chartService.submit(actor, parsed.value, { notes, files });
+        const result = await chartService.submit(actor, parsed.value, { notes, files, origin: originOf(request) });
         if (result.status === "saved") return reply.code(201).send(result);
         return reply.code(200).send(result);
       } catch (error) {

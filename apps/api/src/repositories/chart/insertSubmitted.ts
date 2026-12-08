@@ -11,6 +11,7 @@ import type { Database } from "../../db/types.js";
 import type { NewChart, PatientRef } from "../../domain/Chart.js";
 import { allowedSections } from "../../domain/sections.js";
 import { insertAttachment } from "../attachmentWriter.js";
+import { insertAuditEvent, type AuditOrigin } from "../auditWriter.js";
 import { insertedId } from "../helpers.js";
 import { insertPatient } from "../patientWriter.js";
 import {
@@ -57,7 +58,8 @@ async function resolvePatientId(
 
 export async function insertSubmittedChart(
   db: Kysely<Database>,
-  chart: NewChart
+  chart: NewChart,
+  origin: AuditOrigin = {}
 ): Promise<SavedChart> {
   assertWritable(chart);
   const chartUuid = randomUUID();
@@ -122,6 +124,24 @@ export async function insertSubmittedChart(
         uploaded_by: chart.created_by,
       });
     }
+
+    // FR11: the audit row is written in this same transaction, so a chart is
+    // never saved without its audit row and a rolled-back attempt (such as an
+    // incident number clash) leaves no audit row behind. Only counts and ids go
+    // in details, never anything from the chart itself.
+    await insertAuditEvent(trx, {
+      user_id: chart.created_by,
+      action: "chart.submit",
+      entity: "chart",
+      entity_id: id,
+      ...origin,
+      details: {
+        chart_uuid: chartUuid,
+        call_type: chart.call_type,
+        notes: (chart.notes ?? []).length,
+        attachments: (chart.attachments ?? []).length,
+      },
+    });
 
     return id;
   });

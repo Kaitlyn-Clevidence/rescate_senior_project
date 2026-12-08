@@ -41,13 +41,15 @@ README.md             the short version of setup and layout
 |---|---|
 | `app.ts` | **(changed 2026-12-01)** builds the Fastify app: CORS (with credentials), the cookie plugin, the guard, then every route. |
 | `guard.ts` | **(new)** default-deny. Every route must say `public` or name a permission, or the app will not start. Checks the session, the role, and the `Origin` header on requests that change data. |
-| `permissions.ts` | **(new)** the one table of who may do what. admin: everything. provider: create, view, append, insights. board: insights. trainee: create (practice only). |
+| `permissions.ts` | **(new)** the one table of who may do what. admin: everything (including `audit.view`, which only admins have). provider: create, view, append, insights. board: insights. trainee: create (practice only). |
 | `submissionParser.ts` | turns the JSON of a submitted chart into typed data and describes every field. |
+| `origin.ts` | **(new)** reads the request's IP address and browser, which the routes hand to the services for the audit log. |
 | `routes/auth.ts` | **(new)** `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`. Sets the cookie, rate-limits login to 10 a minute. |
 | `routes/accounts.ts` | **(changed)** `POST /users/invite` (admin only, records who invited) and `POST /auth/setup` (public, uses the emailed link). |
 | `routes/chartForm.ts` | **(changed)** the form lookups, `POST /charts` (uses the logged-in user), and `GET /charts/:id/detail`. Demo mode removed. |
 | `routes/addenda.ts` | **(changed)** notes on a saved chart. Records the logged-in author. |
-| `routes/attachments.ts` | **(changed)** photos and files on a saved chart. Records the logged-in uploader. |
+| `routes/attachments.ts` | **(changed)** photos and files on a saved chart. Records the logged-in uploader, and audits every upload and download. |
+| `routes/audit.ts` | **(new)** `GET /audit`: the audit log with filters and paging. Admin only (`audit.view`). |
 
 ### `src/services/`: the rules
 | File | What it is |
@@ -55,7 +57,8 @@ README.md             the short version of setup and layout
 | `AuthService.ts` | **(new)** login (same answer for every kind of failure, lock after 5 wrong tries for 15 minutes), session checks (2 hours idle, 12 hours total, ends when a user is deactivated), logout. Every step is audited. |
 | `AccountService.ts` | **(changed)** invites and account setup. Now exports `BCRYPT_COST`. |
 | `ChartService.ts` | **(changed)** the chart rules. An admin now counts as a provider on a clinic chart's crew. |
-| `AddendumService.ts`, `AttachmentService.ts` | rules for adding notes and files to a saved chart. |
+| `AddendumService.ts`, `AttachmentService.ts` | rules for adding notes and files to a saved chart. Notes and uploads write their audit row in the same transaction; a download writes its audit row before the file is sent. |
+| `AuditService.ts` | **(new)** reading the audit log. Throws unless the reader is an admin. |
 | `MailService.ts` | the only code that sends email. |
 | `StorageService.ts` | the only code that reads and writes attachment files. |
 | `errors.ts` | the errors the services throw. |
@@ -66,10 +69,10 @@ README.md             the short version of setup and layout
 | `AuthRepository.ts` | **(new)** the only code that reads `password_hash`. Finds an account for login, counts failed attempts, locks, records a login, says whether a usable admin exists. |
 | `SessionRepository.ts` | **(new)** create, find (joined to the user), refresh, and delete sessions. Only a hash of the session id is stored. |
 | `UserRepository.ts` | users, invite tokens, and staff lookups. Never selects a password. |
-| `AuditRepository.ts`, `auditWriter.ts` | the append-only audit log. |
+| `AuditRepository.ts`, `auditWriter.ts` | the append-only audit log. Chart submits, notes and uploads call `insertAuditEvent` inside their own transaction. |
 | `ChartRepository.ts` and `chart/insertSubmitted.ts`, `chart/readChart.ts`, `chart/sectionWriters.ts` | saving and reading whole charts. |
 | `PatientRepository.ts`, `patientWriter.ts` | patients. |
-| `AddendumRepository.ts`, `NoteRepository.ts`, `AttachmentRepository.ts`, `attachmentWriter.ts` | notes and attachments. |
+| `AddendumRepository.ts`, `AttachmentRepository.ts`, `attachmentWriter.ts` | notes and attachments. |
 | `TraumaCauseRepository.ts`, `LegacyArchiveRepository.ts`, `helpers.ts` | the trauma-cause list, the old-chart archive, shared helpers. |
 
 ### `src/domain/`: plain data and rules with no database
@@ -116,6 +119,7 @@ Other files: `package.json`, `tsconfig.json`, `vitest.config.ts`, `.oxlintrc.jso
 | `App.tsx` | **(changed)** a wrapper that asks who is logged in and shows the spinner, the sign-in page, or `AppContent` (the navigation bar, the look-up page and the chart form). Menus follow the user's permissions. A 401 anywhere sends the user back to sign in. |
 | `LoginPage.tsx` | **(changed)** the real sign-in page (email and password, error messages in both languages). |
 | `App.css` | styles for the navigation bar and the login page. |
+| `audit/AuditPage.tsx`, `api.ts`, `copy.ts` | **(new)** the admin-only Audit log page: a table of who did what and when, with action, chart number and date filters and "Load more". Opened from the menu. |
 | `auth/api.ts` | **(new)** `login`, `fetchSession`, `logout`. The browser keeps the cookie; this code never sees it. |
 | `auth/unauthorized.ts` | **(new)** lets any code say "the server answered 401" so the app shows the sign-in page once. |
 | `auth/localData.ts` | **(new)** wipes the cached last search when signing out or when a session ends. |
@@ -221,10 +225,12 @@ rescate_senior_project/
 │   │   │   │   │   ├── accounts.ts [changed]  # POST /users/invite (admin only) and POST /auth/setup (public)
 │   │   │   │   │   ├── addenda.ts [changed]  # notes on a saved chart
 │   │   │   │   │   ├── attachments.ts [changed]  # photos and files on a saved chart
+│   │   │   │   │   ├── audit.ts [new]  # GET /audit: the audit log, admin only
 │   │   │   │   │   ├── auth.ts [new]  # POST /auth/login, POST /auth/logout, GET /auth/me
 │   │   │   │   │   └── chartForm.ts [changed]  # form lookups, POST /charts, GET /charts/:id/detail
 │   │   │   │   ├── app.ts [changed]  # builds the Fastify app: CORS, cookies, guard, routes
 │   │   │   │   ├── guard.ts [new]  # default-deny check run before every route
+│   │   │   │   ├── origin.ts [new]  # reads the request's IP and browser for the audit log
 │   │   │   │   ├── permissions.ts [new]  # the one table of who may do what
 │   │   │   │   └── submissionParser.ts  # turns a submitted chart's JSON into typed data and describes every field
 │   │   │   ├── infrastructure/  # (empty)
@@ -243,7 +249,6 @@ rescate_senior_project/
 │   │   │   │   ├── ChartRepository.ts  # charts: list, find, and save
 │   │   │   │   ├── helpers.ts  # small shared helpers for the chart writers
 │   │   │   │   ├── LegacyArchiveRepository.ts  # the archive of charts from the old system
-│   │   │   │   ├── NoteRepository.ts  # the notes table
 │   │   │   │   ├── PatientRepository.ts  # patients: look up and create
 │   │   │   │   ├── patientWriter.ts  # the one place a patient row is inserted
 │   │   │   │   ├── SessionRepository.ts [new]  # create, find, refresh and delete login sessions
@@ -254,6 +259,7 @@ rescate_senior_project/
 │   │   │   │   ├── AccountService.ts [changed]  # invites and account setup; exports BCRYPT_COST
 │   │   │   │   ├── AddendumService.ts  # rules for adding notes to a saved chart
 │   │   │   │   ├── AttachmentService.ts  # rules for adding files to a saved chart
+│   │   │   │   ├── AuditService.ts [new]  # reading the audit log, admin only
 │   │   │   │   ├── AuthService.ts [new]  # login, lockout, session checks and logout, all audited
 │   │   │   │   ├── ChartService.ts [changed]  # the chart-submit rules (an admin counts as a provider)
 │   │   │   │   ├── errors.ts  # the errors the services throw
@@ -271,6 +277,9 @@ rescate_senior_project/
 │   │   │   ├── attachment.integration.test.ts  # tests AttachmentRepository against a real MySQL database requires RUN_DB_TESTS to be...
 │   │   │   ├── attachment.test.ts  # tests file type detection, AttachmentService rules with fakes, and local file...
 │   │   │   ├── attachmentRoutes.test.ts  # tests the attachment routes with a fake AttachmentService, sending real multipart...
+│   │   │   ├── auditEvents.test.ts [new]  # tests that chart submits, notes, uploads and downloads write an audit row (ids only), with fakes
+│   │   │   ├── auditEvents.integration.test.ts [new]  # the same against MySQL: one row per saved chart, none for a rolled-back one
+│   │   │   ├── auditRoutes.test.ts [new]  # tests AuditService and GET /audit through the real guard: admin only
 │   │   │   ├── authRepository.test.ts [new]  # tests AuthRepository with a fake database: the SQL it sends, that the failed-login...
 │   │   │   ├── authRoutes.test.ts [new]  # tests the login routes with a fake AuthService: the cookie that is set (and its...
 │   │   │   ├── authService.test.ts [new]  # tests AuthService with in-memory repositories, a fake audit log and a clock the...
@@ -288,8 +297,8 @@ rescate_senior_project/
 │   │   │   ├── legacyAudit.test.ts  # tests LegacyArchiveRepository, AuditRepository and the duplicate-key helper with a...
 │   │   │   ├── mail.test.ts  # tests MailService with a fake mail server, so no real email is sent
 │   │   │   ├── natureLabels.test.ts  # every nature of call must have an English and a Spanish label (everything is...
-│   │   │   ├── noteAttachment.integration.test.ts  # tests NoteRepository and AttachmentRepository against a real MySQL database
-│   │   │   ├── noteAttachment.test.ts  # tests NoteRepository and AttachmentRepository with a fake database
+│   │   │   ├── noteAttachment.integration.test.ts  # tests AttachmentRepository against a real MySQL database
+│   │   │   ├── noteAttachment.test.ts  # tests AttachmentRepository with a fake database
 │   │   │   ├── patient.integration.test.ts  # tests PatientRepository.create and findCandidates against a real MySQL database
 │   │   │   ├── patientRepository.test.ts  # tests PatientRepository.findCandidates with a fake database
 │   │   │   ├── permissions.test.ts [new]  # pins down who may do what. This is the role policy in one table, so a change to...
@@ -322,6 +331,10 @@ rescate_senior_project/
 │       │   ├── app/  # (empty)
 │       │   ├── assets/
 │       │   │   └── Rescate-Logo.jpg [new]  # the logo shown on the login page
+│       │   ├── audit/
+│       │   │   ├── api.ts [new]  # builds the /audit address, checks the answer, writes an entry's details as text
+│       │   │   ├── AuditPage.tsx [new]  # the admin-only Audit log page
+│       │   │   └── copy.ts [new]  # the page's text and action names in English and Spanish
 │       │   ├── auth/
 │       │   │   ├── api.ts [new]  # login, fetchSession, logout
 │       │   │   ├── localData.ts [new]  # wipes the cached last search on sign-out or session end

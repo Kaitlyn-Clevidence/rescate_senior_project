@@ -46,6 +46,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("trauma causes against MySQL", () => 
     if (chartIds.length > 0) await db.deleteFrom("charts").where("chart_id", "in", chartIds).execute();
     await db.deleteFrom("patients").where("last_name", "=", marker).execute();
     await db.deleteFrom("trauma_causes").where("code", "like", `${marker}%`).execute();
+    // submitting a chart writes an audit row (FR11), and audit_log points at the user
+    await db.deleteFrom("audit_log").where("user_id", "in", db.selectFrom("users").select("user_id").where("username", "=", marker)).execute();
     await db.deleteFrom("users").where("username", "=", marker).execute();
     await db.destroy();
   });

@@ -125,6 +125,30 @@ beforeEach(() => localStorage.clear())
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('New chart page', () => {
+  async function toPatientScreen(u: ReturnType<typeof user>) {
+    await chooseType(u)
+    await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
+    await waitFor(() => expect(screen.getByText(/This chart needs/)).toBeInTheDocument())
+    await next(u)
+  }
+
+  it('offers the existing-patient search when the user may search', async () => {
+    setup()
+    const u = user()
+    render(<ChartFormPage language="en" role="provider" userId={1} canSearchPatients />)
+    await toPatientScreen(u)
+    expect(screen.getByRole('button', { name: 'Existing patient' })).toBeInTheDocument()
+  })
+
+  it('hides the existing-patient search when the user may not, and goes straight to the new-patient fields', async () => {
+    setup()
+    const u = user()
+    render(<ChartFormPage language="en" role="trainee" userId={1} canSearchPatients={false} />)
+    await toPatientScreen(u)
+    expect(screen.getByLabelText('Estimated age')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Existing patient' })).toBeNull()
+  })
+
   it('walks a clinic chart from start to a saved chart and sends what was typed', async () => {
     const server = setup()
     const u = user()
@@ -480,7 +504,7 @@ describe('incident number', () => {
   })
 })
 
-describe('full chart box', () => {
+describe('show all sections box', () => {
   it('is always there, adds every optional section as a tab, and requires nothing more', async () => {
     const server = setup()
     const u = user()
@@ -490,9 +514,9 @@ describe('full chart box', () => {
     const names = () => screen.getAllByRole('tab').map((t) => t.textContent)
     await screen.findByRole('tab', { name: /Review/ })
     expect(names().some((n) => /Wound care/.test(n ?? ''))).toBe(false)
-    expect(screen.getAllByRole('checkbox', { name: /Full chart/ })).toHaveLength(2)
-    await u.click(screen.getAllByRole('checkbox', { name: /Full chart/ })[0])
-    expect(screen.getAllByRole('checkbox', { name: /Full chart/ }).every((c) => (c as HTMLInputElement).checked)).toBe(true)
+    expect(screen.getAllByRole('checkbox', { name: /Show all sections/ })).toHaveLength(2)
+    await u.click(screen.getAllByRole('checkbox', { name: /Show all sections/ })[0])
+    expect(screen.getAllByRole('checkbox', { name: /Show all sections/ }).every((c) => (c as HTMLInputElement).checked)).toBe(true)
     expect(await tab('Wound care')).toBeInTheDocument()
     await u.click(await tab('Review'))
     await u.click(screen.getByRole('button', { name: 'Submit chart' }))
@@ -553,7 +577,7 @@ describe('call screen details', () => {
     expect(screen.getByRole('checkbox', { name: /Transport Patient/ })).toBeInTheDocument()
     await u.click(screen.getByRole('checkbox', { name: /against medical advice/ }))
     expect(screen.queryByRole('checkbox', { name: /Transport Patient/ })).toBeNull()
-    expect(screen.queryByRole('checkbox', { name: /full chart/i })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /show all sections/i })).toBeNull()
     expect(screen.queryByText('Optional sections')).toBeNull()
     const names = screen.getAllByRole('tab').map((t) => t.textContent)
     expect(names).toEqual(['1. Call', '2. Patient', '3. Narrative', '4. Consent', '5. Notes & attachments', '6. Review'])

@@ -129,6 +129,8 @@ export function buildSubmission(state: DraftState, definition: FormDefinition | 
     patient,
     options: {
       transport: state.transport,
+      // Always false on purpose: the "Show all sections" checkbox only changes which optional
+      // sections the form shows; it must not change what the server requires.
       full_chart: false,
       vehicle_accident: state.vehicleAccident,
     },

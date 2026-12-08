@@ -214,7 +214,7 @@ export const copy: Record<Language, Copy> = {
       ambulance: 'Ambulance',
       nature: 'Nature of call',
       shortFormTag: 'short form',
-      fullChart: 'Full chart',
+      fullChart: 'Show all sections',
       transport: 'Transport Patient',
       vehicleAccident: 'Vehicle accident',
       ama: 'The patient is leaving against medical advice (AMA)',
@@ -224,7 +224,7 @@ export const copy: Record<Language, Copy> = {
       whatThisNeeds: 'This chart needs',
       nothingPicked: 'Pick a nature of call to see what the chart needs.',
       shortFormNote: 'Short form',
-      fullChartNote: 'Full chart',
+      fullChartNote: 'Show all sections',
     },
 
     patient: {
@@ -252,7 +252,7 @@ export const copy: Record<Language, Copy> = {
       times: 'Times',
       transport: 'Transport',
       transportQuestion: 'Transport?',
-      fullChartQuestion: 'Full chart?',
+      fullChartQuestion: 'Show all sections?',
       first: 'First',
       last: 'Last',
       age: 'Age',
@@ -404,7 +404,7 @@ export const copy: Record<Language, Copy> = {
       ambulance: 'Ambulancia',
       nature: 'Naturaleza de la llamada',
       shortFormTag: 'formulario corto',
-      fullChart: 'Expediente completo',
+      fullChart: 'Mostrar todas las secciones',
       transport: 'Se está transportando al paciente',
       vehicleAccident: 'Fue un accidente de vehículo',
       ama: 'El paciente se retira contra consejo médico (AMA)',
@@ -414,7 +414,7 @@ export const copy: Record<Language, Copy> = {
       whatThisNeeds: 'Este expediente necesita',
       nothingPicked: 'Elija una naturaleza de la llamada para ver qué necesita el expediente.',
       shortFormNote: 'Formulario corto',
-      fullChartNote: 'Expediente completo',
+      fullChartNote: 'Mostrar todas las secciones',
     },
 
     patient: {
@@ -442,7 +442,7 @@ export const copy: Record<Language, Copy> = {
       times: 'Horas',
       transport: 'Transporte',
       transportQuestion: '¿Transporte?',
-      fullChartQuestion: '¿Expediente completo?',
+      fullChartQuestion: '¿Mostrar todas las secciones?',
       first: 'Nombre',
       last: 'Apellido',
       age: 'Edad',

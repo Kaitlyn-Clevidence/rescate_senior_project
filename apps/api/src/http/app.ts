@@ -12,6 +12,8 @@ import type { ChartRepository, ChartSort } from "../repositories/ChartRepository
 import type { PatientRepository } from "../repositories/PatientRepository.js";
 import type { AddendumService } from "../services/AddendumService.js"
 import type { AuthService } from "../services/AuthService.js";
+import type { AuditService } from "../services/AuditService.js";
+import { registerAuditRoutes } from "./routes/audit.js";
 import type { AttachmentService } from "../services/AttachmentService.js";
 import { registerAttachmentRoutes } from "./routes/attachments.js";
 import { registerAddendumRoutes } from "./routes/addenda.js"
@@ -34,6 +36,7 @@ export interface Services {
   addenda?: AddendumService;
   attachments?: AttachmentService;
   auth?: AuthService;
+  audit?: AuditService;
 }
 
 // = {} keeps existing buildapp calls working (services optional)
@@ -122,7 +125,7 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
   app.get<{ Querystring: { q: string } }>(
     "/patients/search",
     {
-      config: { permission: "chart.view" },
+      config: { permission: "patient.search" },
       schema: {
         querystring: {
           type: "object",
@@ -200,6 +203,9 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
   }
   if (services.auth) {
     registerAuthRoutes(app, services.auth, { secureCookie: config.cookieSecure });
+  }
+  if (services.audit) {
+    registerAuditRoutes(app, services.audit);
   }
   if (formRoutes) registerChartFormRoutes(app, formRoutes);
 

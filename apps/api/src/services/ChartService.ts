@@ -37,6 +37,7 @@ import {
   usesFullChart,
   type SectionKey,
 } from "../domain/sections.js";
+import type { AuditOrigin } from "../repositories/auditWriter.js";
 import type { ChartRepository } from "../repositories/ChartRepository.js";
 import type { PatientRepository } from "../repositories/PatientRepository.js";
 import type { TraumaCauseRepository } from "../repositories/TraumaCauseRepository.js";
@@ -72,6 +73,9 @@ export type ChartSubmission = (
 export interface SubmitExtras {
   notes?: string[];
   files?: { data: Buffer; originalName: string | null }[];
+  // Where the request came from, for the audit row the repository writes in
+  // the same transaction as the chart.
+  origin?: AuditOrigin;
 }
 
 export const MAX_NOTES = 20;
@@ -338,17 +342,10 @@ export function createChartService(deps: ChartServiceDeps): ChartService {
   }
 
   // The chart as the repository wants it: the creator set from who is logged
-  // in, the checkboxes removed, and the history of present illness filled in.
+  // in and the checkboxes removed.
   function toNewChart(actor: Actor, submission: ChartSubmission): NewChart {
     const { options: _options, ...rest } = submission;
-    const sections = { ...(rest.sections ?? {}) };
-    // TODO: chart_patient_info.history_of_present_illness is NOT NULL in the
-    // database, but the short forms never collect it. Store an empty string
-    // until the column is made nullable (schema request to the SQL owner).
-    if (sections.chart_patient_info && sections.chart_patient_info.history_of_present_illness === undefined) {
-      sections.chart_patient_info = { ...sections.chart_patient_info, history_of_present_illness: "" };
-    }
-    return { ...rest, sections, created_by: actor.user_id } as NewChart;
+    return { ...rest, sections: { ...(rest.sections ?? {}) }, created_by: actor.user_id } as NewChart;
   }
 
   return {
@@ -391,12 +388,15 @@ export function createChartService(deps: ChartServiceDeps): ChartService {
         let number = submission.incident_number ?? generateIncidentNumber();
         for (let attempt = 1; ; attempt += 1) {
           try {
-            const saved = await deps.charts.insertSubmitted({
-              ...toNewChart(actor, submission),
-              incident_number: number,
-              notes,
-              attachments: stored,
-            });
+            const saved = await deps.charts.insertSubmitted(
+              {
+                ...toNewChart(actor, submission),
+                incident_number: number,
+                notes,
+                attachments: stored,
+              },
+              extras.origin
+            );
             return { status: "saved", chart_id: saved.chart_id, chart_uuid: saved.chart_uuid };
           } catch (error) {
             if (!isDuplicateKeyError(error) || attempt >= MAX_NUMBER_ATTEMPTS) throw error;

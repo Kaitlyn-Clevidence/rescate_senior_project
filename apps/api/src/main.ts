@@ -24,6 +24,7 @@ import { createAuditRepository } from "./repositories/AuditRepository.js";
 import { createAuthRepository } from "./repositories/AuthRepository.js";
 import { createSessionRepository } from "./repositories/SessionRepository.js";
 import { createAuthService } from "./services/AuthService.js";
+import { createAuditService } from "./services/AuditService.js";
 import { createReportService } from "./services/ReportService.js";
 import { reportRoutes } from "./http/routes/reportRoutes.js";
 
@@ -60,12 +61,14 @@ const addenda = createAddendumService(addendumRepository);
 const attachments = createAttachmentService(
   addendumRepository,
   createAttachmentRepository(db),
-  storage
+  storage,
+  audit
 );
+const auditService = createAuditService(audit);
 
 const app = buildApp(
   { charts, patients },
-  { accounts, addenda, attachments, auth},
+  { accounts, addenda, attachments, auth, audit: auditService },
   { chartService, charts, users, traumaCauses }
 );
 await app.register(reportRoutes, { prefix: "/reports", reportService });

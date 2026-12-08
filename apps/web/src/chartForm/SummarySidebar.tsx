@@ -168,10 +168,11 @@ export function SummarySidebar({ state, natures, language, update,
       className="form-sidebar"
       sx={{
         bgcolor: 'action.hover',
-        // stays in view beside the form, and scrolls on its own when it is taller than the screen
+        // stays in view beside the form just below the sticky top bar (5rem tall, see .topbar in App.css),
+        // and scrolls on its own when it is taller than the space left
         position: { lg: 'sticky' },
-        top: { lg: 16 },
-        maxHeight: { lg: 'calc(100vh - 2rem)' },
+        top: { lg: 'calc(5rem + 1rem)' },
+        maxHeight: { lg: 'calc(100vh - 5rem - 2rem)' },
         overflowY: 'auto',
       }}
     >

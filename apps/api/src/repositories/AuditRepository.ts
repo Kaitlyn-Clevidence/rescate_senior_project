@@ -2,16 +2,13 @@
 // Started: 11-24-2026
 // P5: MVP
 // Purpose: data layer repository for audit_log (FR11): who did what, when, and
-// from where. Insert and read only. There is no update or delete, and the
-// app's MySQL user should be granted INSERT and SELECT on this table and
-// nothing more. Reading is for admins only; that is checked in the service.
-// To write an audit row inside a transaction, use insertAuditEvent directly.
+// from where. Insert and read only. Reading is for admins only; 
 
 import type { Kysely } from "kysely";
 import type { Database } from "../db/types.js";
 import { insertAuditEvent, type AuditEvent } from "./auditWriter.js";
 
-export type { AuditEvent } from "./auditWriter.js";
+export type { AuditEvent, AuditOrigin } from "./auditWriter.js";
 
 export interface AuditEntry {
   audit_id: number;
@@ -42,7 +39,6 @@ export interface AuditPage {
 
 export interface AuditRepository {
   record(event: AuditEvent): Promise<void>;
-  // Newest first, with the user's name joined in.
   query(filters?: AuditFilters, page?: AuditPage): Promise<AuditEntry[]>;
 }
 
@@ -54,8 +50,6 @@ export function createAuditRepository(db: Kysely<Database>): AuditRepository {
     record: (event) => insertAuditEvent(db, event),
 
     query: (filters = {}, page = {}) => {
-      // Cap the page size and keep it a whole number, so a huge or odd value
-      // from a caller cannot ask for the whole table.
       const limit = Math.min(Math.max(Math.floor(page.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
       const offset = Math.max(Math.floor(page.offset ?? 0), 0);
 

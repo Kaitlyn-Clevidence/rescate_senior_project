@@ -52,7 +52,9 @@ function birthDateFirst<T>(entries: [string, T][]): [string, T][] {
   return at === -1 ? entries : [...rest.slice(0, at), birth, ...rest.slice(at)]
 }
 
-export function ChartFormPage({ language, role, userId, title }: { language: Language; role: Role; userId: number; title?: string }) {
+// canSearchPatients says whether this user may look up existing patients; when
+// not, the toggle is hidden and the chart is always for a new patient.
+export function ChartFormPage({ language, role, userId, title, canSearchPatients = true }: { language: Language; role: Role; userId: number; title?: string; canSearchPatients?: boolean }) {
   const text = copy[language]
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [loadError, setLoadError] = useState(false)
@@ -397,16 +399,18 @@ export function ChartFormPage({ language, role, userId, title }: { language: Lan
 
   const patientScreen = (
     <Stack spacing={2}>
-      <ToggleButtonGroup
-        exclusive
-        value={state.patient.mode}
-        onChange={(_, v: 'new' | 'existing' | null) => v && update({ patient: { ...state.patient, mode: v } })}
-        aria-label={text.steps.patient}
-      >
-        <ToggleButton value="new">{text.patient.newPatient}</ToggleButton>
-        <ToggleButton value="existing">{text.patient.existingPatient}</ToggleButton>
-      </ToggleButtonGroup>
-      {state.patient.mode === 'existing' ? (
+      {canSearchPatients && (
+        <ToggleButtonGroup
+          exclusive
+          value={state.patient.mode}
+          onChange={(_, v: 'new' | 'existing' | null) => v && update({ patient: { ...state.patient, mode: v } })}
+          aria-label={text.steps.patient}
+        >
+          <ToggleButton value="new">{text.patient.newPatient}</ToggleButton>
+          <ToggleButton value="existing">{text.patient.existingPatient}</ToggleButton>
+        </ToggleButtonGroup>
+      )}
+      {canSearchPatients && state.patient.mode === 'existing' ? (
         <PatientSearch
           language={language}
           selectedId={state.patient.patientId}

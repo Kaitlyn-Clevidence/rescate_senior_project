@@ -16,6 +16,11 @@ const MAX_ENTITY_ID = 50;
 const MAX_IP = 45; // long enough for an IPv6 address
 const MAX_USER_AGENT = 255;
 
+export interface AuditOrigin {
+  ip_address?: string;
+  user_agent?: string;
+}
+
 export interface AuditEvent {
   user_id?: number | null; // NULL when nobody is logged in (a failed login)
   action: string; // a short code, for example "chart.submit" or "auth.login_failed"

@@ -23,6 +23,7 @@ import { NavBar } from './NavBar'
 import { useAppMenus } from './AppMenus'
 import { inviteCopy } from './account/copy'
 import { copy as insightsCopy } from './insights/copy'
+import { copy as auditCopy } from './audit/copy'
 import './App.css'
 
 const InvitePage = lazy(() =>
@@ -30,16 +31,17 @@ const InvitePage = lazy(() =>
 )
 // Loaded only when opened: the chart libraries are large
 const DashboardPage = lazy(() => import('./insights/DashboardPage'))
+const AuditPage = lazy(() => import('./audit/AuditPage'))
 
 type Language = 'en' | 'es'
-type View = 'lookup' | 'chart' | 'invite' | 'insights' | 'none'
+type View = 'lookup' | 'chart' | 'invite' | 'insights' | 'audit' | 'none'
 
 const copy = {
   en: {
     charts: 'Charts',
     loading: 'Loading...',
     newChart: 'New Chart',
-    noAccess: 'There are no pages for your role here yet.',
+    noAccess: 'No Access',
   },
   es: {
     charts: 'Expedientes',
@@ -75,6 +77,7 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
     if (requestedView === 'chart' && session.permissions.includes('chart.create')) return 'chart'
     if (requestedView === 'lookup' && session.permissions.includes('chart.view')) return 'lookup'
     if (requestedView === 'insights' && session.permissions.includes('insights.view')) return 'insights'
+    if (requestedView === 'audit' && session.permissions.includes('audit.view')) return 'audit'
     return session.permissions.includes('chart.create') ? 'chart'
       : session.permissions.includes('chart.view') ? 'lookup'
       : session.permissions.includes('insights.view') ? 'insights' : 'none'
@@ -83,6 +86,7 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
   const [openChartId, setOpenChartId] = useState<number | null>(null)
   const pageTitle = view === 'invite' ? inviteCopy[language].title
     : view === 'insights' ? insightsCopy[language].title
+    : view === 'audit' ? auditCopy[language].title
     : view === 'chart' ? text.newChart : view === 'none' ? 'Rescate de San Carlos' : text.charts
 
   useEffect(() => {
@@ -138,7 +142,19 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
           </Suspense>
         )}
 
-        {view === 'chart' && <ChartFormPage language={language} role={session.user.role} userId={session.user.user_id} title={text.newChart} />}
+        {view === 'audit' && (
+          <Suspense
+            fallback={
+              <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '10rem' }}>
+                <CircularProgress aria-label={text.loading} />
+              </Box>
+            }
+          >
+            <AuditPage language={language} checkSignedIn={checkSignedIn} />
+          </Suspense>
+        )}
+
+        {view === 'chart' && <ChartFormPage language={language} role={session.user.role} userId={session.user.user_id} title={text.newChart} canSearchPatients={session.permissions.includes('patient.search')} />}
 
         {view === 'none' && <Alert severity="info">{text.noAccess}</Alert>}
 
@@ -149,6 +165,11 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
       </div>
     </ThemeBridge>
   )
+}
+
+// The language saved on the account (language_preferred); English if it is missing or unknown.
+function preferredLanguage(session: Session): Language {
+  return session.user.language_preferred === 'es' ? 'es' : 'en'
 }
 
 // Decides what to show: the sign-in page, a short check while the server is
@@ -162,7 +183,12 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false
-    fetchSession().then((found) => { if (!cancelled) setSession(found) })
+    fetchSession().then((found) => {
+      if (cancelled) return
+      // A returning visit starts in the language the user saved, not English
+      if (found) setLanguage(preferredLanguage(found))
+      setSession(found)
+    })
     return () => { cancelled = true }
   }, [])
 
@@ -186,6 +212,8 @@ export default function App() {
       // The /invite page is kept so an admin who opened it signed out still gets it.
       if (window.location.pathname !== '/invite') window.history.replaceState(null, '', '/')
       setSessionEnded(false)
+      // Signing in switches to the language saved on the account
+      setLanguage(preferredLanguage(result.session))
       setSession(result.session)
     }
     return result

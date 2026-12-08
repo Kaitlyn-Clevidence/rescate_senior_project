@@ -7,6 +7,7 @@
 // edited or deleted, only added
 
 import type { AddendumRepository, Note } from "../repositories/AddendumRepository.js";
+import type { AuditOrigin } from "../repositories/auditWriter.js";
 
 export interface NoteRequest {
     note: string;
@@ -22,13 +23,13 @@ export type ListNotesResult =
     | { ok: false; error: "chart_not_found" };
 
 export interface AddendumService {
-    addNote(chartId: number, userId: number | null, request: NoteRequest): Promise<AddNoteResult>;
+    addNote(chartId: number, userId: number | null, request: NoteRequest, origin?: AuditOrigin): Promise<AddNoteResult>;
     listNotes(chartId: number): Promise<ListNotesResult>;
 }
 
 export function createAddendumService(addenda: AddendumRepository): AddendumService {
     return {
-        async addNote(chartId, userId, request) {
+        async addNote(chartId, userId, request, origin) {
             const chart = await addenda.findChart(chartId);
             if(!chart){
                 return {ok: false, error: "chart_not_found"};
@@ -42,7 +43,7 @@ export function createAddendumService(addenda: AddendumRepository): AddendumServ
                 user_id: userId,
                 note: request.note.trim(),
                 reason: request.reason.trim(),
-            });
+            }, origin);
             return {ok: true, noteId};
         },
 

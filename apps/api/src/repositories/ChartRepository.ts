@@ -9,6 +9,7 @@ import type { Database } from "../db/types.js";
 import type { ChartDetail, NewChart } from "../domain/Chart.js";
 import { NATURE_LABELS } from "../domain/natureLabels.js";
 import { readChart } from "./chart/readChart.js";
+import type { AuditOrigin } from "./auditWriter.js";
 import {
   insertSubmittedChart,
   type SavedChart,
@@ -20,7 +21,6 @@ import type {
   DateRange,
 } from "../services/ReportService.js";
 
-// One row of the chart list. The full chart is the Chart type in domain/.
 export interface ChartSummary {
   chart_id: number;
   encounter_date: Date;
@@ -52,7 +52,7 @@ export interface ChartRepository {
   searchCharts(search: ChartSearch): Promise<ChartSearchResult>;
   getChartById(id: number): Promise<ChartSummary | undefined>;
   listChartsByPatientId(patientId: number): Promise<ChartSummary[]>;
-  insertSubmitted(chart: NewChart): Promise<SavedChart>;
+  insertSubmitted(chart: NewChart, origin?: AuditOrigin): Promise<SavedChart>;
   findById(chartId: number): Promise<ChartDetail | undefined>;
   findByUuid(chartUuid: string): Promise<ChartDetail | undefined>;
   findNatureOfCallByDateRange(range: DateRange): Promise<ChartNatureOfCallRecord[]>;
@@ -148,7 +148,7 @@ export function createChartRepository(
         .orderBy("charts.encounter_date", "desc")
         .execute(),
 
-    insertSubmitted: (chart: NewChart) => insertSubmittedChart(db, chart),
+    insertSubmitted: (chart: NewChart, origin?: AuditOrigin) => insertSubmittedChart(db, chart, origin),
 
     findById: (chartId: number) => readChart(db, { chart_id: chartId }),
     findByUuid: (chartUuid: string) => readChart(db, { chart_uuid: chartUuid }),
