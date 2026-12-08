@@ -326,7 +326,8 @@ describe('what each role can reach', () => {
     expect(nav.queryByRole('button', { name: 'New Chart' })).not.toBeInTheDocument()
     expect(nav.queryByRole('button', { name: 'View Charts' })).not.toBeInTheDocument()
     expect(nav.getByRole('button', { name: 'Insights' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Statistics Dashboard' })).toBeInTheDocument()
+    // The dashboard is a lazy chunk (it pulls in the charts library); the first load can pass 1s on a slow runner
+    expect(await screen.findByRole('heading', { level: 1, name: 'Statistics Dashboard' }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByText(/no pages for your role/i)).not.toBeInTheDocument()
   })
 
@@ -338,7 +339,7 @@ describe('what each role can reach', () => {
     await u.click(await screen.findByRole('button', { name: 'Open navigation menu' }))
     await u.click(screen.getByRole('button', { name: 'Insights' }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Statistics Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Statistics Dashboard' }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Open account menu' })).toBeInTheDocument()
     expect(window.location.search).toBe('?view=insights')
     // The app's own language switch drives the page, so its separate picker is hidden
