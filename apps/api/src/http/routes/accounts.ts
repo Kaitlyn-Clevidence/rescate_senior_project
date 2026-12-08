@@ -8,7 +8,6 @@
 import type { FastifyInstance } from "fastify";
 import type { AccountService, InviteRequest } from "../../services/AccountService.js";
 
-
 //What the setup page sends
 interface SetupBody {
     token: string;

@@ -67,7 +67,7 @@ const attachments = createAttachmentService(
 const auditService = createAuditService(audit);
 
 const app = buildApp(
-  { charts, patients },
+  { charts, patients, audit },
   { accounts, addenda, attachments, auth, audit: auditService },
   { chartService, charts, users, traumaCauses }
 );

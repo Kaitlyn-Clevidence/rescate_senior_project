@@ -28,6 +28,7 @@ import type { Role, UserRepository } from "../../repositories/UserRepository.js"
 import { MAX_ATTACHMENT_BYTES } from "../../services/AttachmentService.js";
 import { MAX_FILES, type ChartService, type Actor } from "../../services/ChartService.js";
 import { ForbiddenError, ValidationError, type Issue } from "../../services/errors.js";
+import { recordChartView, type ChartViewAudit } from "../chartViewAudit.js";
 import { originOf } from "../origin.js";
 import { describeFields, parseSubmission } from "../submissionParser.js";
 
@@ -36,6 +37,7 @@ export interface ChartFormRouteDeps {
   charts: Pick<ChartRepository, "findById">;
   users: Pick<UserRepository, "listActive">;
   traumaCauses: Pick<TraumaCauseRepository, "listActive">;
+  audit?: ChartViewAudit; // chart views are logged here (FR11)
 }
 
 const ROLES: Role[] = ["admin", "provider", "board", "trainee"];
@@ -49,7 +51,7 @@ function parseBool(value: unknown): boolean | undefined {
 }
 
 export function registerChartFormRoutes(app: FastifyInstance, deps: ChartFormRouteDeps) {
-  const { chartService, charts, users, traumaCauses } = deps;
+  const { chartService, charts, users, traumaCauses, audit } = deps;
 
   // The form lookups and POST /charts need chart.create. Who is logged in is set
   // on the request by the guard (src/http/guard.ts).
@@ -118,6 +120,7 @@ export function registerChartFormRoutes(app: FastifyInstance, deps: ChartFormRou
     async (request, reply) => {
       const chart = await charts.findById(request.params.id);
       if (!chart) return reply.code(404).send({ error: "Chart not found" });
+      await recordChartView(audit, request, request.params.id);
       return chart;
     }
   );

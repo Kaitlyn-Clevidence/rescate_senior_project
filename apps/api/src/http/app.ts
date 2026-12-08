@@ -23,11 +23,14 @@ import { config } from "../config/index.js";
 import { registerChartFormRoutes, type ChartFormRouteDeps } from "./routes/chartForm.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerGuard } from "./guard.js";
+import { recordChartView, type ChartViewAudit } from "./chartViewAudit.js";
 
 
 export interface Repositories {
   charts: ChartRepository;
   patients: PatientRepository;
+  // Where chart views are logged (FR11). Optional so tests can leave it out.
+  audit?: ChartViewAudit;
 }
 
 // Services are optional "?" so tests only need charts and patients to keep working
@@ -118,6 +121,7 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
         });
       }
 
+      await recordChartView(repositories.audit, request, request.params.id);
       return chart;
     }
   );
@@ -207,7 +211,7 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
   if (services.audit) {
     registerAuditRoutes(app, services.audit);
   }
-  if (formRoutes) registerChartFormRoutes(app, formRoutes);
+  if (formRoutes) registerChartFormRoutes(app, { audit: repositories.audit, ...formRoutes });
 
   return app;
 }
