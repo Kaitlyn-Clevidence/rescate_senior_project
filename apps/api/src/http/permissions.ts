@@ -8,11 +8,17 @@
 
 import type { Role } from "../db/types.js";
 
+// lookup.view is for reference data that holds no patient information (the nature
+// labels), so every role has it. patient.search finds an existing patient by name
+// when filling in a chart, without giving access to anyone's saved chart.
 export type Permission =
   | "chart.create" 
   | "chart.view" 
   | "chart.append" 
   | "insights.view"
+  | "lookup.view"
+  | "patient.search"
+  | "audit.view"
   | "user.invite"
   | "settings.manage";
 
@@ -22,12 +28,15 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "chart.view",
     "chart.append",
     "insights.view",
+    "lookup.view",
+    "patient.search",
+    "audit.view",
     "user.invite",
     "settings.manage",
   ],
-  provider: ["chart.create", "chart.view", "chart.append", "insights.view"],
-  board: ["insights.view"],
-  trainee: ["chart.create"],
+  provider: ["chart.create", "chart.view", "chart.append", "insights.view", "lookup.view", "patient.search"],
+  board: ["insights.view", "lookup.view"],
+  trainee: ["chart.create", "lookup.view", "patient.search"],
 };
 
 export function can(role: Role, permission: Permission): boolean {

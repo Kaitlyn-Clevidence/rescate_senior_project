@@ -1,5 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
+// Updated: 12-06-2026
 // P5: MVP
 // Purpose: one input, drawn from the field's description (type, choices,
 // limits) that the API serves at GET /form/fields. Every field of every
@@ -8,6 +9,7 @@
 import { Checkbox, FormControlLabel, FormGroup, FormHelperText, FormLabel, TextField } from '@mui/material'
 import { choiceLabel, fieldLabel } from './labels'
 import { NowButton } from './NowButton'
+import { DateField } from '../components/DateField'
 import type { FieldDescription, Language } from './types'
 
 interface Props {
@@ -112,22 +114,18 @@ export function FieldInput({ section, name, description, value, onChange, langua
 
   if (description.type === 'datetime' || description.type === 'date') {
     return (
-      <TextField
+      <DateField
         id={id}
-        type={description.type === 'date' ? 'date' : 'datetime-local'}
+        kind={description.type === 'date' ? 'date' : 'datetime'}
         label={label}
         required={required}
         value={typeof value === 'string' ? value : ''}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
         error={Boolean(error)}
         helperText={error}
-        fullWidth
-        slotProps={{
-          inputLabel: { shrink: true },
-          input: description.type === 'datetime' && (typeof value !== 'string' || value === '')
-            ? { endAdornment: <NowButton label={label} language={language} onNow={onChange} /> }
-            : undefined,
-        }}
+        endAdornment={description.type === 'datetime' && (typeof value !== 'string' || value === '')
+          ? <NowButton label={label} language={language} onNow={onChange} />
+          : undefined}
       />
     )
   }

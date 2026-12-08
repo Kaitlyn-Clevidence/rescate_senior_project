@@ -82,6 +82,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted against MySQL", () =
     if (createdPatientIds.length > 0) {
       await db.deleteFrom("patients").where("patient_id", "in", createdPatientIds).execute();
     }
+    // submitting a chart writes an audit row (FR11), and audit_log points at the user
+    await db.deleteFrom("audit_log").where("user_id", "in", db.selectFrom("users").select("user_id").where("username", "=", marker)).execute();
     await db.deleteFrom("users").where("username", "=", marker).execute();
     await db.destroy();
   });

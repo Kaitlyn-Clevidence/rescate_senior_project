@@ -11,6 +11,7 @@
 import type { Kysely } from "kysely";
 import type { Database } from "../db/types.js";
 import { insertAttachment, type NewAttachment } from "./attachmentWriter.js";
+import { insertAuditEvent, type AuditOrigin } from "./auditWriter.js";
 
 export type { NewAttachment } from "./attachmentWriter.js";
 
@@ -28,8 +29,8 @@ export interface Attachment {
 }
 
 export interface AttachmentRepository {
-  insert(attachment: NewAttachment): Promise<Attachment>;
-  // The uuid is the public identifier, so routes use it instead of the id.
+  // The row and its audit row (FR11) are saved together or not at all.
+  insert(attachment: NewAttachment, origin?: AuditOrigin): Promise<Attachment>;
   findByUuid(attachmentUuid: string): Promise<Attachment | undefined>;
   listByChart(chartId: number): Promise<Attachment[]>;
 }
@@ -43,14 +44,23 @@ export function createAttachmentRepository(
   db: Kysely<Database>
 ): AttachmentRepository {
   return {
-    insert: async (attachment) => {
-      const { attachment_id } = await insertAttachment(db, attachment);
-      return db
-        .selectFrom("attachments")
-        .select(ATTACHMENT_COLUMNS)
-        .where("attachment_id", "=", attachment_id)
-        .executeTakeFirstOrThrow();
-    },
+    insert: async (attachment, origin = {}) =>
+      db.transaction().execute(async (trx) => {
+        const { attachment_id, attachment_uuid } = await insertAttachment(trx, attachment);
+        await insertAuditEvent(trx, {
+          user_id: attachment.uploaded_by ?? null,
+          action: "chart.attachment_added",
+          entity: "chart",
+          entity_id: attachment.chart_id,
+          ...origin,
+          details: { attachment_uuid, file_type: attachment.file_type ?? null },
+        });
+        return trx
+          .selectFrom("attachments")
+          .select(ATTACHMENT_COLUMNS)
+          .where("attachment_id", "=", attachment_id)
+          .executeTakeFirstOrThrow();
+      }),
 
     findByUuid: (attachmentUuid) =>
       db

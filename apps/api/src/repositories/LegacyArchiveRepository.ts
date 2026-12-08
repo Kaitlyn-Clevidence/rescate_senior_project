@@ -5,8 +5,6 @@
 // Purpose: data layer repository for charts_v1_archive. Before the legacy
 // data is converted, an untouched JSON copy of every old row is saved here so
 // nothing is lost if the conversion goes wrong (FR10).
-// Insert and read only. A row is never updated or deleted, and saving the same
-// legacy row twice keeps the first copy, so the migration can be re-run safely.
 
 import type { Kysely } from "kysely";
 import type { Database } from "../db/types.js";

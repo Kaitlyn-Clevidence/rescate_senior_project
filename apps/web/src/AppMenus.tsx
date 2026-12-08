@@ -4,7 +4,7 @@ import type { Permission, Session } from './auth/api'
 
 type Language = 'en' | 'es'
 type MenuState = 'closed' | 'open' | 'closing'
-type AppView = 'chart' | 'lookup' | 'insights'
+type AppView = 'chart' | 'lookup' | 'insights' | 'audit'
 
 interface AppMenusProps {
   session: Session | null
@@ -20,6 +20,7 @@ const copy = {
     newChart: 'New Chart',
     viewCharts: 'View Charts',
     insights: 'Insights',
+    audit: 'Audit log',
     settings: 'Settings',
     invite: 'Invite people',
     logout: 'Logout',
@@ -31,6 +32,7 @@ const copy = {
     newChart: 'Nuevo expediente',
     viewCharts: 'Ver expedientes',
     insights: 'Estadísticas',
+    audit: 'Registro de auditoría',
     settings: 'Configuración',
     invite: 'Invitar personas',
     logout: 'Cerrar sesión',
@@ -73,7 +75,7 @@ export function useAppMenus({ session, language, onLogout, onSelectView }: AppMe
   }, [])
 
   const viewLabel = (view: AppView) =>
-    view === 'chart' ? text.newChart : view === 'lookup' ? text.viewCharts : text.insights
+    view === 'chart' ? text.newChart : view === 'lookup' ? text.viewCharts : view === 'audit' ? text.audit : text.insights
 
   const selectView = (view: AppView) => {
     if (onSelectView) {
@@ -128,6 +130,7 @@ export function useAppMenus({ session, language, onLogout, onSelectView }: AppMe
           {can('chart.create') && selectView('chart')}
           {can('chart.view') && selectView('lookup')}
           {can('insights.view') && selectView('insights')}
+          {can('audit.view') && selectView('audit')}
           {can('user.invite') && (
             <a className="dropdown-link" href="/invite" onClick={() => setNavigationMenuState('closing')}>
               {text.invite}

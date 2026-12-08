@@ -223,13 +223,14 @@ describe("columns added in 0005 and 0006", () => {
   });
 });
 
-describe("fields the database requires but the domain leaves optional", () => {
-  it("rejects patient info with no history of present illness, before any query", async () => {
+describe("optional history of present illness", () => {
+  it("writes NULL when patient info has no history of present illness", async () => {
     const { db, queries } = makeDb();
 
-    await expect(
-      writeChartPatientInfo(db, 1, { medication_allergies: "penicillin" })
-    ).rejects.toThrow("history_of_present_illness");
-    expect(queries).toEqual([]);
+    await writeChartPatientInfo(db, 1, { medication_allergies: "penicillin" });
+
+    expect(queries).toHaveLength(1);
+    expect(queries[0].sql).toContain("history_of_present_illness");
+    expect(queries[0].parameters).toEqual(expect.arrayContaining([null, "penicillin"]));
   });
 });

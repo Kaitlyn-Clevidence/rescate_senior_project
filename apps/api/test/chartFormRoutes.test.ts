@@ -44,8 +44,9 @@ const auth: AuthService = {
 const asUser = (id: number | string) => ({ [SESSION_COOKIE]: `u${id}` });
 const asAdmin = { cookies: asUser(1) };
 
-function setup(options: { service?: ChartService } = {}) {
+function setup(options: { service?: ChartService; insertFails?: boolean } = {}) {
   const inserted: NewChart[] = [];
+  const files = new Map<string, Buffer>(); // the fake attachment storage
   const stored = new Map<number, ChartDetail>();
   const users = {
     findById: async (id: number) => staff.find((s) => s.user_id === id),
@@ -61,6 +62,7 @@ function setup(options: { service?: ChartService } = {}) {
     createChartService({
       charts: {
         insertSubmitted: async (chart) => {
+          if (options.insertFails) throw new Error("database down");
           inserted.push(chart);
           return { chart_id: 700 + inserted.length, chart_uuid: `uuid-${inserted.length}` };
         },
@@ -68,11 +70,15 @@ function setup(options: { service?: ChartService } = {}) {
       patients: { getPatientById: async () => undefined },
       users,
       traumaCauses,
+      storage: {
+        save: async (key, data) => { files.set(key, data); },
+        remove: async (key) => { files.delete(key); },
+      },
     });
   const app = buildApp(
     {
       charts: { 
-        listCharts: async () => [], 
+        listCharts: async () => [], searchCharts: async () => ({ items: [], total: 0 }), 
         getChartById: async () => undefined, 
         listChartsByPatientId: async () => [], 
         insertSubmitted: async () => ({ chart_id: 0, chart_uuid: "" }), 
@@ -84,7 +90,7 @@ function setup(options: { service?: ChartService } = {}) {
       patients: {
         getPatientById: async () => undefined, 
         create: async () => { throw new Error("unused"); }, 
-        findCandidates: async () => [] 
+        findCandidates: async () => [], searchByName: async () => [] 
       },
     },
     { auth },
@@ -94,7 +100,7 @@ function setup(options: { service?: ChartService } = {}) {
       traumaCauses,
     }
   );
-  return { app, inserted, stored };
+  return { app, inserted, stored, files };
 }
 
 const apps: ReturnType<typeof buildApp>[] = [];
@@ -546,5 +552,78 @@ describe("the existing read-only routes still work", () => {
     const { app } = start();
 
     expect((await app.inject({ ...asAdmin, method: "GET", url: "/charts" })).statusCode).toBe(200);
+  });
+});
+
+// ---- notes and files written with the chart ----
+const PDF = Buffer.from("%PDF-1.4 test");
+function multipartBody(chart: unknown, files: { name: string; data: Buffer }[]) {
+  const boundary = "----rescate";
+  const parts: Buffer[] = [
+    Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="chart"\r\n\r\n${JSON.stringify(chart)}\r\n`),
+  ];
+  for (const f of files) {
+    parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${f.name}"\r\nContent-Type: application/octet-stream\r\n\r\n`));
+    parts.push(f.data, Buffer.from("\r\n"));
+  }
+  parts.push(Buffer.from(`--${boundary}--\r\n`));
+  return { payload: Buffer.concat(parts), headers: { "content-type": `multipart/form-data; boundary=${boundary}` } };
+}
+const postMultipart = (app: ReturnType<typeof buildApp>, chart: unknown, files: { name: string; data: Buffer }[], user = "2") =>
+  app.inject({ method: "POST", url: "/charts", cookies: asUser(user), ...multipartBody(chart, files) });
+
+describe("POST /charts: notes and files with the chart", () => {
+  it("saves notes (JSON) with the chart in the one insert", async () => {
+    const { app, inserted } = start();
+    const res = await post(app, { ...validBpCheck, notes: ["  Family at bedside "] }, "2");
+    expect(res.statusCode).toBe(201);
+    expect(inserted[0].notes).toEqual([{ note: "Family at bedside", reason: "Entered with the chart" }]);
+    expect(inserted[0].attachments).toEqual([]);
+  });
+
+  it("saves notes and files from a multipart request in the one insert", async () => {
+    const { app, inserted, files } = start();
+    const res = await postMultipart(app, { ...validBpCheck, notes: ["a note"] }, [{ name: "xray.pdf", data: PDF }]);
+    expect(res.statusCode).toBe(201);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0].notes).toHaveLength(1);
+    expect(inserted[0].attachments).toHaveLength(1);
+    expect(inserted[0].attachments![0]).toMatchObject({ file_type: "application/pdf", original_name: "xray.pdf", size_bytes: PDF.length });
+    expect([...files.keys()]).toEqual([inserted[0].attachments![0].storage_key]);
+  });
+
+  it("refuses a file that is not a real JPEG, PNG, HEIC or PDF, and saves and stores nothing", async () => {
+    const { app, inserted, files } = start();
+    const res = await postMultipart(app, validBpCheck, [{ name: "evil.pdf", data: Buffer.from("MZ not a pdf") }]);
+    expect(res.statusCode).toBe(422);
+    expect(res.json().issues).toEqual([expect.objectContaining({ field: "attachments.0", code: "unsupported_file_type" })]);
+    expect(inserted).toHaveLength(0);
+    expect(files.size).toBe(0);
+  });
+
+  it("removes the stored files again when the chart could not be saved", async () => {
+    const { app, files } = start({ insertFails: true });
+    const res = await postMultipart(app, validBpCheck, [{ name: "xray.pdf", data: PDF }]);
+    expect(res.statusCode).toBe(500);
+    expect(files.size).toBe(0);
+  });
+
+  it("rejects notes that are not a list of text, and blank notes", async () => {
+    const { app, inserted } = start();
+    const bad = await post(app, { ...validBpCheck, notes: "hello" }, "2");
+    const blank = await post(app, { ...validBpCheck, notes: ["  "] }, "2");
+    expect(bad.statusCode).toBe(422);
+    expect(blank.statusCode).toBe(422);
+    expect(blank.json().issues[0]).toMatchObject({ field: "notes.0", code: "required" });
+    expect(inserted).toHaveLength(0);
+  });
+
+  it("checks a trainee's notes and files, then discards them with the chart", async () => {
+    const { app, inserted, files } = start();
+    const res = await postMultipart(app, { ...validBpCheck, notes: ["practice"] }, [{ name: "x.pdf", data: PDF }], "5");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ status: "practice_discarded" });
+    expect(inserted).toHaveLength(0);
+    expect(files.size).toBe(0);
   });
 });

@@ -13,7 +13,7 @@ const unused = async () => { throw new Error("unused"); };
 // No chart and patient routes are returned here, so return nothing
 const repositories: Repositories = {
     charts: {
-        listCharts: async ()=> [],
+        listCharts: async ()=> [], searchCharts: async () => ({ items: [], total: 0 }),
         getChartById: async () => undefined,
         listChartsByPatientId: async() => [],
         insertSubmitted: unused,
@@ -23,7 +23,7 @@ const repositories: Repositories = {
         findAmbulanceRunsByDateRange: async () => [],
         findClinicVisitsByDateRange: async () => [],
     },
-    patients: { getPatientById: async () => undefined, create: unused, findCandidates: async () => [] },
+    patients: { getPatientById: async () => undefined, create: unused, findCandidates: async () => [], searchByName: async () => [] },
 };
 
 function makeAddenda() {

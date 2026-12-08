@@ -7,6 +7,7 @@
 
 import multipart from "@fastify/multipart";
 import type { FastifyInstance } from "fastify";
+import { originOf } from "../origin.js";
 import { MAX_ATTACHMENT_BYTES, type AttachmentService, type UploadResult } from "../../services/AttachmentService.js";
 
 const chartIdParams = {type: "object", required: ["id"], properties: {id: { type: "integer", minimum:1 }}
@@ -51,7 +52,7 @@ export function registerAttachmentRoutes(app: FastifyInstance, attachments: Atta
                 }
 
                 const timeCaptured = request.query.time_captured ? new Date(request.query.time_captured):null;
-                const result = await attachments.upload(request.params.id, request.currentUser?.user_id ?? null, {data, originalName: file.filename || null, timeCaptured});
+                const result = await attachments.upload(request.params.id, request.currentUser?.user_id ?? null, {data, originalName: file.filename || null, timeCaptured}, originOf(request));
                 if(!result.ok){
                     return reply.code(UPLOAD_STATUS[result.error]).send({error: result.error});
                 }
@@ -73,7 +74,10 @@ export function registerAttachmentRoutes(app: FastifyInstance, attachments: Atta
     // Patient photos: chart.view only
     app.get<{ Params: { uuid: string } }>("/attachments/:uuid", { config: { permission: "chart.view" }, schema: { params: uuidParams } },
         async (request, reply) => {
-            const result = await attachments.download(request.params.uuid);
+            const result = await attachments.download(request.params.uuid, {
+                userId: request.currentUser?.user_id ?? null,
+                origin: originOf(request),
+            });
             if (!result.ok) {
                 return reply.code(404).send({ error: result.error });
             }

@@ -7,6 +7,7 @@
 
 import type { Kysely } from "kysely";
 import type { Database } from "../db/types.js";
+import { insertAuditEvent, type AuditOrigin } from "./auditWriter.js";
 
 // One addendum note as the app gets it back
 export interface Note {
@@ -27,7 +28,8 @@ export interface NewNote {
 
 export interface AddendumRepository {
     findChart(chartId: number): Promise<{submitted_at: Date | null} | undefined>;
-    addNote(note: NewNote): Promise<number>;
+    // The note and its audit row (FR11) are saved together or not at all.
+    addNote(note: NewNote, origin?: AuditOrigin): Promise<number>;
     listNotes(chartId: number): Promise<Note[]>;
 }
 
@@ -40,17 +42,29 @@ export function createAddendumRepository(db: Kysely<Database>): AddendumReposito
                 .where("chart_id","=", chartId)
                 .executeTakeFirst(),
         
-        async addNote(note) {
-            const result = await db
-                .insertInto("notes")
-                .values({
-                    chart_id: note.chart_id,
+        async addNote(note, origin = {}) {
+            return db.transaction().execute(async (trx) => {
+                const result = await trx
+                    .insertInto("notes")
+                    .values({
+                        chart_id: note.chart_id,
+                        user_id: note.user_id,
+                        note: note.note,
+                        reason: note.reason,
+                    })
+                    .executeTakeFirstOrThrow();
+                const noteId = Number(result.insertId);
+                // The note text and reason are patient information, so only the id goes in.
+                await insertAuditEvent(trx, {
                     user_id: note.user_id,
-                    note: note.note,
-                    reason: note.reason,
-                })
-                .executeTakeFirstOrThrow();
-            return Number(result.insertId); 
+                    action: "chart.note_added",
+                    entity: "chart",
+                    entity_id: note.chart_id,
+                    ...origin,
+                    details: { note_id: noteId },
+                });
+                return noteId;
+            });
         },
 
         listNotes: (chartId) =>

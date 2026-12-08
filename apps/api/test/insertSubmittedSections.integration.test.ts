@@ -37,11 +37,17 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted saves every section 
   });
 
   afterAll(async () => {
-    if (createdChartIds.length > 0) {
-      await db.deleteFrom("chart_forms").where("chart_id", "in", createdChartIds).execute();
-      await db.deleteFrom("charts").where("chart_id", "in", createdChartIds).execute();
+    // clean up by who created the chart, not by a hand-kept list, so a test that
+    // forgets to record its chart id can't leave a chart pointing at a patient
+    const owned = await db.selectFrom("charts").select("chart_id").where("created_by", "=", providerId).execute();
+    const chartIds = [...new Set([...createdChartIds, ...owned.map((c) => c.chart_id)])];
+    if (chartIds.length > 0) {
+      await db.deleteFrom("chart_forms").where("chart_id", "in", chartIds).execute();
+      await db.deleteFrom("charts").where("chart_id", "in", chartIds).execute();
     }
     await db.deleteFrom("patients").where("last_name", "like", `${marker}%`).execute();
+    // submitting a chart writes an audit row (FR11), and audit_log points at the user
+    await db.deleteFrom("audit_log").where("user_id", "in", db.selectFrom("users").select("user_id").where("username", "like", `${marker}%`)).execute();
     await db.deleteFrom("users").where("username", "like", `${marker}%`).execute();
     await db.destroy();
   });
@@ -321,6 +327,17 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted saves every section 
     expect(await rowsIn("clinic_visits", saved.chart_id)).toHaveLength(1);
   });
 
+  it("saves patient info without a history of present illness as NULL", async () => {
+    const saved = await charts.insertSubmitted(
+      clinicChart({ sections: { chart_patient_info: { medication_allergies: "penicillin" } } })
+    );
+    createdChartIds.push(saved.chart_id);
+
+    expect(await rowsIn("chart_patient_info", saved.chart_id)).toMatchObject([
+      { medication_allergies: "penicillin", history_of_present_illness: null },
+    ]);
+  });
+
   describe("signature files", () => {
     const signedAt = () => at("10:40");
     const consent = (extra: Record<string, unknown> = {}) => ({
@@ -502,16 +519,5 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("insertSubmitted saves every section 
       expect(await countsFor(providerId)).toEqual(before);
     });
 
-    it("when the history of present illness is missing for patient info", async () => {
-      const before = await countsFor(providerId);
-
-      await expect(
-        charts.insertSubmitted(
-          clinicChart({ sections: { chart_patient_info: { medication_allergies: "penicillin" } } })
-        )
-      ).rejects.toThrow("history_of_present_illness");
-
-      expect(await countsFor(providerId)).toEqual(before);
-    });
   });
 });

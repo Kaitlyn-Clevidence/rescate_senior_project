@@ -1,5 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
+// Updated: 12-06-2026
 // P5: MVP
 // Purpose: the "New chart" page. It loads what the API says the form is, asks
 // the API which parts a chart needs for the chosen nature of call, walks the
@@ -14,15 +15,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError } from './api'
 import { formatAge, hasBirthDate } from './age'
 import { buildSubmission, emptyDraft, includedSections, type DraftState } from './chartState'
+import { ChartExtras } from './ChartExtras'
 import { copy } from './copy'
 import { clearDraft, loadDraft, saveDraft, type SavedDraft } from './draft'
 import { FieldInput } from './FieldInput'
 import { issueText, issuesForStep, messagesByPath, stepForIssue, type StepId } from './issues'
 import { fieldLabel, sectionTitle } from './labels'
+import { PatientSearch } from './PatientSearch'
 import { NowButton } from './NowButton'
 import { ResultView } from './ResultView'
 import { SectionForm } from './SectionForm'
 import { SummarySidebar } from './SummarySidebar'
+import { PageHeader } from '../layout/PageHeader'
+import { DateField } from '../components/DateField'
+import { FORM_GAP, FORM_WIDTH, SIDEBAR_WIDTH } from '../layout/pageWidth'
 import type {
   FieldDescriptions, FormDefinition, Issue, Language, Nature, Role, StaffMember, SubmitResult, TraumaCause,
 } from './types'
@@ -46,7 +52,9 @@ function birthDateFirst<T>(entries: [string, T][]): [string, T][] {
   return at === -1 ? entries : [...rest.slice(0, at), birth, ...rest.slice(at)]
 }
 
-export function ChartFormPage({ language, role, userId }: { language: Language; role: Role; userId: number }) {
+// canSearchPatients says whether this user may look up existing patients; when
+// not, the toggle is hidden and the chart is always for a new patient.
+export function ChartFormPage({ language, role, userId, title, canSearchPatients = true }: { language: Language; role: Role; userId: number; title?: string; canSearchPatients?: boolean }) {
   const text = copy[language]
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [loadError, setLoadError] = useState(false)
@@ -59,6 +67,7 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<SubmitResult | null>(null)
+  const [files, setFiles] = useState<File[]>([]) // photos/PDFs for the chart; kept in memory only
   const [found, setFound] = useState<SavedDraft | null>(() => loadDraft(Date.now(), userId))
   const [touched, setTouched] = useState(false)
   const topRef = useRef<HTMLDivElement>(null)
@@ -133,7 +142,7 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
         if (!SPECIAL.has(s)) list.push(`section:${s}`)
       }
     }
-    list.push('narrative', 'consent', 'review')
+    list.push('narrative', 'consent', 'extras', 'review')
     return list
   }, [definition, state])
 
@@ -158,6 +167,7 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
   const startOver = () => {
     clearDraft()
     setState(emptyDraft())
+    setFiles([])
     setIssues([])
     setSubmitError(null)
     setResult(null)
@@ -171,7 +181,7 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
     setSubmitError(null)
     setIssues([])
     try {
-      const outcome = await api.submit(buildSubmission(state, definition))
+      const outcome = await api.submit(buildSubmission(state, definition), files)
       clearDraft()
       setResult(outcome)
     } catch (e) {
@@ -194,9 +204,14 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
     }
   }
 
+  const heading = title ? <PageHeader title={title} /> : null
+  const centered = (node: React.ReactNode) => (
+    <Box sx={{ maxWidth: FORM_WIDTH, mx: 'auto' }}>{heading}{node}</Box>
+  )
+
   // ---------------- screens ----------------
   if (loadError) {
-    return (
+    return centered(
       <Stack spacing={2}>
         <Alert severity="error">{text.loadFailed}</Alert>
         <div><Button variant="contained" onClick={() => { 
@@ -205,10 +220,10 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
       </Stack>
     )
   }
-  if (!loaded) return <Stack sx={{ alignItems: 'center', p: 4 }}>
-    <CircularProgress aria-label={text.loading} /></Stack>
+  if (!loaded) return centered(<Stack sx={{ alignItems: 'center', p: 4 }}>
+    <CircularProgress aria-label={text.loading} /></Stack>)
 
-  if (result) return <ResultView result={result} language={language} onStartAnother={startOver} />
+  if (result) return centered(<ResultView result={result} language={language} onStartAnother={startOver} />)
 
   const stepIssues = (id: StepId) => issuesForStep(issues, id).length
 
@@ -240,8 +255,8 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
             selected={state.callType === v && state.nature !== null}
             onChange={() => chooseType(v)}
             sx={{ 
-              height: 120, 
-              fontSize: '1.4rem', 
+              height: { xs: 120, sm: 180 },
+              fontSize: { xs: '1.4rem', sm: '1.9rem' },
               borderRadius: 2, 
               border: 1, 
               borderColor: 'divider' }}
@@ -256,7 +271,7 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
   const callScreen = (
     <Stack spacing={3}>
       <div>
-        <Typography variant="h6" component="h2">{text.call.nature}</Typography>
+        <Typography variant="h5" component="h2">{text.call.nature}</Typography>
         <Box sx={{ 
           display: 'grid', 
           gap: 1.5, 
@@ -284,19 +299,16 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
         {messages.nature_of_call && <Typography color="error" variant="body2">{messages.nature_of_call}</Typography>}
       </div>
 
-      <TextField
+      <DateField
+        kind="datetime"
         label={text.call.encounterDate}
-        type="datetime-local"
         value={state.encounterDate}
-        onChange={(e) => update({ encounterDate: e.target.value })}
+        onChange={(v) => update({ encounterDate: v })}
         error={Boolean(messages.encounter_date)}
         helperText={messages.encounter_date}
-        slotProps={{
-          inputLabel: { shrink: true },
-          input: state.encounterDate === ''
-            ? { endAdornment: <NowButton label={text.call.encounterDate} language={language} onNow={(v) => update({ encounterDate: v })} /> }
-            : undefined,
-        }}
+        endAdornment={state.encounterDate === ''
+          ? <NowButton label={text.call.encounterDate} language={language} onNow={(v) => update({ encounterDate: v })} />
+          : undefined}
       />
       <TextField
         label={text.call.incidentNumber}
@@ -387,23 +399,23 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
 
   const patientScreen = (
     <Stack spacing={2}>
-      <ToggleButtonGroup
-        exclusive
-        value={state.patient.mode}
-        onChange={(_, v: 'new' | 'existing' | null) => v && update({ patient: { ...state.patient, mode: v } })}
-        aria-label={text.steps.patient}
-      >
-        <ToggleButton value="new">{text.patient.newPatient}</ToggleButton>
-        <ToggleButton value="existing">{text.patient.existingPatient}</ToggleButton>
-      </ToggleButtonGroup>
-      {state.patient.mode === 'existing' ? (
-        <TextField
-          label={text.patient.patientNumber}
-          value={state.patient.patientId}
-          onChange={(e) => update({ patient: { ...state.patient, patientId: e.target.value } })}
-          error={Boolean(messages.patient || messages['patient.patient_id'])}
-          helperText={messages.patient ?? messages['patient.patient_id']}
-          slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+      {canSearchPatients && (
+        <ToggleButtonGroup
+          exclusive
+          value={state.patient.mode}
+          onChange={(_, v: 'new' | 'existing' | null) => v && update({ patient: { ...state.patient, mode: v } })}
+          aria-label={text.steps.patient}
+        >
+          <ToggleButton value="new">{text.patient.newPatient}</ToggleButton>
+          <ToggleButton value="existing">{text.patient.existingPatient}</ToggleButton>
+        </ToggleButtonGroup>
+      )}
+      {canSearchPatients && state.patient.mode === 'existing' ? (
+        <PatientSearch
+          language={language}
+          selectedId={state.patient.patientId}
+          error={messages.patient ?? messages['patient.patient_id']}
+          onSelect={(patientId) => update({ patient: { ...state.patient, patientId } })}
         />
       ) : (
         <>
@@ -449,7 +461,7 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
   const visitValues = callType === 'clinic' ? state.clinic : state.ambulance
   const visitScreen = (
     <Stack spacing={2}>
-      <Typography variant="h6" component="h2">{text.steps.visit}</Typography>
+      <Typography variant="h5" component="h2">{text.steps.visit}</Typography>
       {Object.entries(visitFields).map(([name, description]) => (
         <FieldInput
           key={name}
@@ -465,7 +477,7 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
           idPrefix="visit"
         />
       ))}
-      <Typography variant="h6" component="h2">{sectionTitle('crew', language)}</Typography>
+      <Typography variant="h5" component="h2">{sectionTitle('crew', language)}</Typography>
       {(messages['sections.crew'] || issues.some((i) => i.code === 'provider_required')) && (
         <Typography color="error" variant="body2">
           {messages['sections.crew'] ?? text.issues.provider_required}
@@ -530,6 +542,17 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
     </Stack>
   )
 
+  const extrasScreen = (
+    <ChartExtras
+      notes={state.notes}
+      files={files}
+      onNotes={(notes) => update({ notes })}
+      onFiles={(f) => { setTouched(true); setFiles(f) }}
+      language={language}
+      practice={role === 'trainee'}
+    />
+  )
+
   const reviewScreen = (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">{text.review.help}</Typography>
@@ -557,6 +580,8 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
         <dd style={{ margin: 0 }}>{loaded.natures.find((n) => n.code === state.nature)?.[language === 'es' ? 'label_es' : 'label_en'] ?? '—'}</dd>
         <dt style={{ fontWeight: 600 }}>{text.steps.narrative}</dt>
         <dd style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{state.narrative.trim() || '—'}</dd>
+        <dt style={{ fontWeight: 600 }}>{text.steps.extras}</dt>
+        <dd style={{ margin: 0 }}>{text.withChart.summary(state.notes.length, files.length)}</dd>
       </dl>
       <div>
         <Button
@@ -577,6 +602,7 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
   else if (step === 'visit') body = visitScreen
   else if (step === 'narrative') body = narrativeScreen
   else if (step === 'consent') body = consentScreen ?? callScreen
+  else if (step === 'extras') body = extrasScreen
   else if (step === 'review') body = reviewScreen
   else if (step.startsWith('section:')) {
     const key = step.slice(8)
@@ -619,23 +645,31 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
       {role === 'trainee' && <Alert severity="info">{text.role.asTrainee}</Alert>}
       {role === 'board' && <Alert severity="warning">{text.role.asBoard}</Alert>}
 
+      {/* The column is centered on the whole screen on every step; the summary sits
+          in the right margin on a large screen and below the form on a smaller one. */}
       <Box
         sx={{
           display: 'grid',
-          gap: 3,
+          gap: `${FORM_GAP}px`,
           alignItems: 'start',
-          gridTemplateColumns: step === 'type' ? '1fr' : { xs: '1fr', sm: '260px minmax(0, 1fr)' },
-          ...(step !== 'type' && {
-            '@media (min-width: 580px)': {
-              gridTemplateColumns: '260px minmax(0, 1fr)',
-            },
-          }),
+          justifyContent: 'center',
+          gridTemplateColumns: {
+            xs: 'minmax(0, 1fr)',
+            // the form fills the page width; the summary sits at its right edge
+            // (the first step has no summary, so it keeps one full-width column and stays centered)
+            lg: step === 'type' ? 'minmax(0, 1fr)' : `minmax(0, 1fr) ${SIDEBAR_WIDTH}px`,
+          },
+          '& > .form-column': { gridColumn: { lg: 1 }, gridRow: 1 },
+          '& > .form-sidebar': {
+            gridColumn: { xs: 1, lg: 2 },
+            gridRow: { xs: 2, lg: 1 },
+            justifySelf: { lg: 'end' },
+            width: { lg: SIDEBAR_WIDTH },
+          },
         }}
       >
-      {step !== 'type' && (
-        <SummarySidebar state={state} natures={loaded.natures} language={language} update={update} setSection={setSection} />
-      )}
-      <Stack spacing={3} sx={{ minWidth: 0 }}>
+      <Stack spacing={3} className="form-column" sx={{ minWidth: 0 }}>
+      {heading}
       {step !== 'type' && (
       <div>
         <Typography variant="overline">{text.stepOf(index + 1, steps.length)}</Typography>
@@ -681,6 +715,9 @@ export function ChartFormPage({ language, role, userId }: { language: Language; 
         )}
       </Stack>}
       </Stack>
+      {step !== 'type' && (
+        <SummarySidebar state={state} natures={loaded.natures} language={language} update={update} setSection={setSection} />
+      )}
       </Box>
       {touched && <Typography variant="caption" color="text.secondary">{text.draft.saved}</Typography>}
     </Stack>

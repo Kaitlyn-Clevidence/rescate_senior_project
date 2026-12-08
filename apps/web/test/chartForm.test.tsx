@@ -26,7 +26,7 @@ const causes = [{ trauma_cause_id: 7, code: 'fall', name_en: 'Fall', name_es: 'C
 interface Server {
   numbersGiven: number
   numberFails: boolean
-  submitted: { demoHeader: string | null; body: Record<string, unknown> }[]
+  submitted: { demoHeader: string | null; body: Record<string, unknown>; files: string[] }[]
   staffStatus: number
   submit: () => { status: number; body: unknown }
   failNetwork: boolean
@@ -68,7 +68,12 @@ function setup(overrides: Partial<Server> = {}) {
         })
       }
       case '/api/charts': {
-        server.submitted.push({ demoHeader: new Headers(init?.headers).get('x-demo-user'), body: JSON.parse(String(init?.body)) })
+        const form = init?.body instanceof FormData ? init.body : null
+        server.submitted.push({
+          demoHeader: new Headers(init?.headers).get('x-demo-user'),
+          body: JSON.parse(form ? String(form.get('chart')) : String(init?.body)),
+          files: form ? form.getAll('files').map((f) => (f as File).name) : [],
+        })
         const out = server.submit()
         return json(out.status, out.body)
       }
@@ -113,12 +118,37 @@ async function fillClinicChart(u: ReturnType<typeof user>) {
   await next(u)
   await u.type(screen.getByLabelText(/Signer's name/i), 'Ana Lopez')
   await next(u)
+  await next(u) // notes & attachments
 }
 
 beforeEach(() => localStorage.clear())
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('New chart page', () => {
+  async function toPatientScreen(u: ReturnType<typeof user>) {
+    await chooseType(u)
+    await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
+    await waitFor(() => expect(screen.getByText(/This chart needs/)).toBeInTheDocument())
+    await next(u)
+  }
+
+  it('offers the existing-patient search when the user may search', async () => {
+    setup()
+    const u = user()
+    render(<ChartFormPage language="en" role="provider" userId={1} canSearchPatients />)
+    await toPatientScreen(u)
+    expect(screen.getByRole('button', { name: 'Existing patient' })).toBeInTheDocument()
+  })
+
+  it('hides the existing-patient search when the user may not, and goes straight to the new-patient fields', async () => {
+    setup()
+    const u = user()
+    render(<ChartFormPage language="en" role="trainee" userId={1} canSearchPatients={false} />)
+    await toPatientScreen(u)
+    expect(screen.getByLabelText('Estimated age')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Existing patient' })).toBeNull()
+  })
+
   it('walks a clinic chart from start to a saved chart and sends what was typed', async () => {
     const server = setup()
     const u = user()
@@ -474,7 +504,7 @@ describe('incident number', () => {
   })
 })
 
-describe('full chart box', () => {
+describe('show all sections box', () => {
   it('is always there, adds every optional section as a tab, and requires nothing more', async () => {
     const server = setup()
     const u = user()
@@ -484,9 +514,9 @@ describe('full chart box', () => {
     const names = () => screen.getAllByRole('tab').map((t) => t.textContent)
     await screen.findByRole('tab', { name: /Review/ })
     expect(names().some((n) => /Wound care/.test(n ?? ''))).toBe(false)
-    expect(screen.getAllByRole('checkbox', { name: /Full chart/ })).toHaveLength(2)
-    await u.click(screen.getAllByRole('checkbox', { name: /Full chart/ })[0])
-    expect(screen.getAllByRole('checkbox', { name: /Full chart/ }).every((c) => (c as HTMLInputElement).checked)).toBe(true)
+    expect(screen.getAllByRole('checkbox', { name: /Show all sections/ })).toHaveLength(2)
+    await u.click(screen.getAllByRole('checkbox', { name: /Show all sections/ })[0])
+    expect(screen.getAllByRole('checkbox', { name: /Show all sections/ }).every((c) => (c as HTMLInputElement).checked)).toBe(true)
     expect(await tab('Wound care')).toBeInTheDocument()
     await u.click(await tab('Review'))
     await u.click(screen.getByRole('button', { name: 'Submit chart' }))
@@ -547,10 +577,10 @@ describe('call screen details', () => {
     expect(screen.getByRole('checkbox', { name: /Transport Patient/ })).toBeInTheDocument()
     await u.click(screen.getByRole('checkbox', { name: /against medical advice/ }))
     expect(screen.queryByRole('checkbox', { name: /Transport Patient/ })).toBeNull()
-    expect(screen.queryByRole('checkbox', { name: /full chart/i })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /show all sections/i })).toBeNull()
     expect(screen.queryByText('Optional sections')).toBeNull()
     const names = screen.getAllByRole('tab').map((t) => t.textContent)
-    expect(names).toEqual(['1. Call', '2. Patient', '3. Narrative', '4. Consent', '5. Review'])
+    expect(names).toEqual(['1. Call', '2. Patient', '3. Narrative', '4. Consent', '5. Notes & attachments', '6. Review'])
   })
 })
 
@@ -583,5 +613,45 @@ describe('labels cover every field the server describes', () => {
   it('falls back to a readable name for a field it does not know yet', () => {
     expect(fieldLabel('vitals', 'new_thing', 'en')).toBe('New thing')
     expect(choiceLabel('vitals', 'x', 'brand_new', 'en')).toBe('brand_new')
+  })
+})
+
+describe('notes and attachments inside the chart', () => {
+  const pdf = () => new File(['%PDF-1'], 'xray.pdf', { type: 'application/pdf' })
+  const fileInput = () => document.querySelector('input[type=file]') as HTMLInputElement
+
+  it('sends notes and files together with the chart in one request', async () => {
+    const server = setup()
+    const u = user()
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
+    await chooseType(u)
+    await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
+    await u.click(await tab('Notes & attachments'))
+    await u.type(screen.getByLabelText('Note'), 'Family at bedside')
+    await u.click(screen.getByRole('button', { name: 'Add note' }))
+    await u.upload(fileInput(), pdf())
+    expect(screen.getByText(/xray\.pdf/)).toBeInTheDocument()
+    await u.click(await tab('Review'))
+    expect(screen.getByText('1 note, 1 attachment')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Submit chart' }))
+    await screen.findByText(/Chart saved/)
+    expect(server.submitted).toHaveLength(1)
+    expect(server.submitted[0].body.notes).toEqual(['Family at bedside'])
+    expect(server.submitted[0].files).toEqual(['xray.pdf'])
+  })
+
+  it('shows what the server refused and keeps the notes and files for another try', async () => {
+    setup({ submit: () => ({ status: 422, body: { error: 'validation_failed', issues: [{ field: 'attachments.0', code: 'unsupported_file_type', message: 'Only JPEG, PNG, HEIC or PDF files can be attached' }] } }) })
+    const u = user()
+    render(<ChartFormPage language="en" role="provider" userId={1} />)
+    await chooseType(u)
+    await u.click(await screen.findByRole('button', { name: /B\/P check/ }))
+    await u.click(await tab('Notes & attachments'))
+    await u.upload(fileInput(), pdf())
+    await u.click(await tab('Review'))
+    await u.click(screen.getByRole('button', { name: 'Submit chart' }))
+    expect(await screen.findByText(/Only JPEG, PNG, HEIC or PDF files can be attached/)).toBeInTheDocument()
+    await u.click(await tab('Notes & attachments'))
+    expect(screen.getByText(/xray\.pdf/)).toBeInTheDocument()
   })
 })

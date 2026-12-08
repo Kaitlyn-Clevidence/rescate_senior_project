@@ -1,5 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
+// Updated: 12-06-2026
 // P5: MVP
 // Purpose: the text of the chart form screens, in English and Spanish
 
@@ -24,6 +25,7 @@ export interface Copy {
     visit: string; 
     narrative: string; 
     consent: string; 
+    extras: string; 
     review: string 
   }
   stepOf: (n: number, total: number) => string
@@ -55,6 +57,12 @@ export interface Copy {
     age: string
     ageFromBirth: string
     unconsciousNote: string
+    searchLabel: string
+    searchHint: string
+    searchFailed: string
+    noMatches: string
+    matches: string
+    selected: string
   }
 
   sidebar: {
@@ -91,6 +99,22 @@ export interface Copy {
   extras: { 
     title: string; 
     add: string; 
+  }
+
+  withChart: {
+    help: string
+    notesHeading: string
+    noteLabel: string
+    addNote: string
+    remove: string
+    attachmentsHeading: string
+    chooseFile: string
+    fileHelp: string
+    noneYet: string
+    fileTooLarge: string
+    unsupportedType: string
+    practiceNote: string
+    summary: (notes: number, files: number) => string
   }
 
   review: {
@@ -178,6 +202,7 @@ export const copy: Record<Language, Copy> = {
       visit: 'Visit', 
       narrative: 'Narrative', 
       consent: 'Consent', 
+      extras: 'Notes & attachments', 
       review: 'Review' 
     },
 
@@ -189,7 +214,7 @@ export const copy: Record<Language, Copy> = {
       ambulance: 'Ambulance',
       nature: 'Nature of call',
       shortFormTag: 'short form',
-      fullChart: 'Full chart',
+      fullChart: 'Show all sections',
       transport: 'Transport Patient',
       vehicleAccident: 'Vehicle accident',
       ama: 'The patient is leaving against medical advice (AMA)',
@@ -199,7 +224,7 @@ export const copy: Record<Language, Copy> = {
       whatThisNeeds: 'This chart needs',
       nothingPicked: 'Pick a nature of call to see what the chart needs.',
       shortFormNote: 'Short form',
-      fullChartNote: 'Full chart',
+      fullChartNote: 'Show all sections',
     },
 
     patient: {
@@ -210,6 +235,12 @@ export const copy: Record<Language, Copy> = {
       ageFromBirth: 'Calculated from the date of birth',
       ageRule: 'A date of birth OR an estimated age is required',
       unconsciousNote: 'Unconscious patients and children may have no name or details. That is fine.',
+      searchLabel: 'Search by name',
+      searchHint: 'Part of a name is enough. Misspellings are OK.',
+      searchFailed: 'The search failed. Try again.',
+      noMatches: 'No patient with that name. Switch to New patient to add them.',
+      matches: 'Matching patients',
+      selected: 'Selected patient',
     },
 
     sidebar: {
@@ -221,7 +252,7 @@ export const copy: Record<Language, Copy> = {
       times: 'Times',
       transport: 'Transport',
       transportQuestion: 'Transport?',
-      fullChartQuestion: 'Full chart?',
+      fullChartQuestion: 'Show all sections?',
       first: 'First',
       last: 'Last',
       age: 'Age',
@@ -249,6 +280,22 @@ export const copy: Record<Language, Copy> = {
     extras: {
       title: 'Optional sections',
       add: 'Add',
+    },
+
+    withChart: {
+      help: 'Optional. Notes and photos/PDFs added here are saved together with the chart when you submit it.',
+      notesHeading: 'Notes',
+      noteLabel: 'Note',
+      addNote: 'Add note',
+      remove: 'Remove',
+      attachmentsHeading: 'Attachments',
+      chooseFile: 'Add photo or PDF',
+      fileHelp: 'JPEG, PNG, HEIC or PDF, up to 10 MB each.',
+      noneYet: 'None yet.',
+      fileTooLarge: 'That file is over 10 MB.',
+      unsupportedType: 'Only JPEG, PNG, HEIC or PDF files can be attached.',
+      practiceNote: 'Practice chart: notes and attachments are discarded with it.',
+      summary: (n, f) => `${n} note${n === 1 ? '' : 's'}, ${f} attachment${f === 1 ? '' : 's'}`,
     },
 
     review: {
@@ -348,7 +395,7 @@ export const copy: Record<Language, Copy> = {
       asBoard: 'Los miembros de la junta no pueden crear expedientes.',
     },
 
-    steps: { type: 'Tipo', call: 'Llamada', patient: 'Paciente', visit: 'Visita', narrative: 'Narrativa', consent: 'Consentimiento', review: 'Revisión' },
+    steps: { type: 'Tipo', call: 'Llamada', patient: 'Paciente', visit: 'Visita', narrative: 'Narrativa', consent: 'Consentimiento', extras: 'Notas y adjuntos', review: 'Revisión' },
     stepOf: (n, total) => `Paso ${n} de ${total}`,
 
     call: {
@@ -357,7 +404,7 @@ export const copy: Record<Language, Copy> = {
       ambulance: 'Ambulancia',
       nature: 'Naturaleza de la llamada',
       shortFormTag: 'formulario corto',
-      fullChart: 'Expediente completo',
+      fullChart: 'Mostrar todas las secciones',
       transport: 'Se está transportando al paciente',
       vehicleAccident: 'Fue un accidente de vehículo',
       ama: 'El paciente se retira contra consejo médico (AMA)',
@@ -367,7 +414,7 @@ export const copy: Record<Language, Copy> = {
       whatThisNeeds: 'Este expediente necesita',
       nothingPicked: 'Elija una naturaleza de la llamada para ver qué necesita el expediente.',
       shortFormNote: 'Formulario corto',
-      fullChartNote: 'Expediente completo',
+      fullChartNote: 'Mostrar todas las secciones',
     },
 
     patient: {
@@ -378,6 +425,12 @@ export const copy: Record<Language, Copy> = {
       ageFromBirth: 'Calculada a partir de la fecha de nacimiento',
       ageRule: 'Se requiere la fecha de nacimiento o una edad estimada',
       unconsciousNote: 'Los pacientes inconscientes y los niños pueden no tener nombre ni datos. Eso está bien.',
+      searchLabel: 'Buscar por nombre',
+      searchHint: 'Basta con parte del nombre. Se toleran errores de ortografía.',
+      searchFailed: 'La búsqueda falló. Inténtelo de nuevo.',
+      noMatches: 'No hay ningún paciente con ese nombre. Cambie a Paciente nuevo para agregarlo.',
+      matches: 'Pacientes encontrados',
+      selected: 'Paciente seleccionado',
     },
 
     sidebar: {
@@ -389,7 +442,7 @@ export const copy: Record<Language, Copy> = {
       times: 'Horas',
       transport: 'Transporte',
       transportQuestion: '¿Transporte?',
-      fullChartQuestion: '¿Expediente completo?',
+      fullChartQuestion: '¿Mostrar todas las secciones?',
       first: 'Nombre',
       last: 'Apellido',
       age: 'Edad',
@@ -417,6 +470,22 @@ export const copy: Record<Language, Copy> = {
     extras: {
       title: 'Secciones opcionales',
       add: 'Agregar',
+    },
+
+    withChart: {
+      help: 'Opcional. Agregue notas o fotos/PDF aquí y se guardan junto con el expediente al enviarlo.',
+      notesHeading: 'Notas',
+      noteLabel: 'Nota',
+      addNote: 'Agregar nota',
+      remove: 'Quitar',
+      attachmentsHeading: 'Adjuntos',
+      chooseFile: 'Agregar foto o PDF',
+      fileHelp: 'JPEG, PNG, HEIC o PDF, hasta 10 MB cada uno.',
+      noneYet: 'Ninguno todavía.',
+      fileTooLarge: 'Ese archivo pesa más de 10 MB.',
+      unsupportedType: 'Solo se pueden adjuntar archivos JPEG, PNG, HEIC o PDF.',
+      practiceNote: 'Expediente de práctica: las notas y los adjuntos se descartan con él.',
+      summary: (n, f) => `${n} nota${n === 1 ? '' : 's'}, ${f} adjunto${f === 1 ? '' : 's'}`,
     },
 
     review: {
