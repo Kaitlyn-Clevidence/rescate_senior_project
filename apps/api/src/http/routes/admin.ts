@@ -51,7 +51,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps) 
     return reply.code(ERROR_STATUS[error]).send({ error, message: ERROR_MESSAGE[error] });
   }
 
-  app.get("/api/admin/users", async (request, reply) => {
+  app.get("/api/admin/users", {config: {permission: 'user.manage'}}, async (request, reply) => {
     const actorId = await actorOrReply(request, reply);
     if (actorId === undefined) return reply;
 
@@ -60,9 +60,31 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps) 
     return { users: result.users };
   });
 
-  app.patch<{ Params: { userId: number }; Body: { role: Role } }>(
-    "/api/admin/users/:userId/role",
-    {
+  // app.patch<{ Params: { userId: number }; Body: { role: Role } }>(
+  //   "/api/admin/users/:userId/role",
+  //   {
+  //     schema: {
+  //       params: userIdParams,
+  //       body: {
+  //         type: "object",
+  //         required: ["role"],
+  //         properties: { role: { type: "string", enum: [...ASSIGNABLE_ROLES] } },
+  //         additionalProperties: false,
+  //       },
+  //     },
+  //   },
+  //   async (request, reply) => {
+  //     const actorId = await actorOrReply(request, reply);
+  //     if (actorId === undefined) return reply;
+
+  //     const result = await deps.accounts.changeRole(actorId, request.params.userId, request.body.role);
+  //     if (!result.ok) return fail(reply, result.error);
+  //     return { ok: true };
+  //   },
+  // );
+
+    app.patch<{ Params: { userId: number }; Body: { role: Role } }>("/api/admin/users/:userId/role",{
+      config: { permission: "user.manage" },
       schema: {
         params: userIdParams,
         body: {
@@ -83,9 +105,10 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps) 
     },
   );
 
-  app.post<{ Params: { userId: number } }>(
-    "/api/admin/users/:userId/terminate",
-    { schema: { params: userIdParams } },
+
+  app.post<{ Params: { userId: number } }>("/api/admin/users/:userId/terminate", {
+      config: { permission: "user.manage" },
+      schema: { params: userIdParams } },
     async (request, reply) => {
       const actorId = await actorOrReply(request, reply);
       if (actorId === undefined) return reply;

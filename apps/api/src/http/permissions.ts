@@ -20,6 +20,7 @@ export type Permission =
   | "patient.search"
   | "audit.view"
   | "user.invite"
+  | "user.manage"
   | "settings.manage";
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
@@ -32,6 +33,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "patient.search",
     "audit.view",
     "user.invite",
+    "user.manage",
     "settings.manage",
   ],
   provider: ["chart.create", "chart.view", "chart.append", "insights.view", "lookup.view", "patient.search"],
