@@ -157,7 +157,7 @@ describe("AMA", () => {
 });
 
 // An independent statement of what each short form and full chart requires,
-// written from the confirmed requirements (docs/tiered-form-plan.md, section 4)
+// written from the confirmed requirements (the sponsor's tiered-form requirements)
 // and not generated from the registry, so a wrong or missing rule in the
 // registry makes a test fail.
 const BASE = ["clinic", "crew", "consent_forms"];
