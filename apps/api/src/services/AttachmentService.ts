@@ -9,6 +9,7 @@
 import { randomUUID } from "node:crypto";
 import type { AddendumRepository } from "../repositories/AddendumRepository.js";
 import type { Attachment, AttachmentRepository } from "../repositories/AttachmentRepository.js";
+import type { AuditOrigin, AuditRepository } from "../repositories/AuditRepository.js";
 import type { StorageService } from "./StorageService.js";
 
 // What the web app gets for each attachment. storage_key and attachment_id are
@@ -60,15 +61,26 @@ export type ListAttachmentsResult = { ok: true; attachments: PublicAttachment[] 
 export type DownloadResult = | { ok: true; data: Buffer; fileType: string; fileName: string }
     | { ok: false; error: "attachment_not_found" };
 
-export interface AttachmentService {
-    upload(chartId: number, userId: number | null, request: UploadRequest): Promise<UploadResult>;
-    list(chartId: number): Promise<ListAttachmentsResult>;
-    download(uuid: string): Promise<DownloadResult>;
+// Who is downloading and from where, for the audit log
+export interface Downloader {
+    userId: number | null;
+    origin?: AuditOrigin;
 }
 
-export function createAttachmentService(charts: Pick<AddendumRepository, "findChart">, attachments: AttachmentRepository, storage: StorageService): AttachmentService {
+export interface AttachmentService {
+    upload(chartId: number, userId: number | null, request: UploadRequest, origin?: AuditOrigin): Promise<UploadResult>;
+    list(chartId: number): Promise<ListAttachmentsResult>;
+    download(uuid: string, downloader: Downloader): Promise<DownloadResult>;
+}
+
+export function createAttachmentService(
+    charts: Pick<AddendumRepository, "findChart">,
+    attachments: AttachmentRepository,
+    storage: StorageService,
+    audit: Pick<AuditRepository, "record">
+): AttachmentService {
     return {
-        async upload(chartId, userId, request) {
+        async upload(chartId, userId, request, origin) {
             const chart = await charts.findChart(chartId);
 
             //Error cases
@@ -105,7 +117,7 @@ export function createAttachmentService(charts: Pick<AddendumRepository, "findCh
                     size_bytes: request.data.length,
                     uploaded_by: userId ?? undefined,
                     time_captured: request.timeCaptured ?? undefined,
-                });
+                }, origin);
             } catch (error) {
                 await storage.remove(key);
                 throw error;
@@ -124,11 +136,22 @@ export function createAttachmentService(charts: Pick<AddendumRepository, "findCh
             return { ok: true, attachments: rows.map(({ storage_key: _key, attachment_id: _id, ...rest }) => rest) };
         },
 
-        async download(uuid) {
+        async download(uuid, downloader) {
             const attachment = await attachments.findByUuid(uuid);
             if (!attachment) {
                 return { ok: false, error: "attachment_not_found" };
             }
+            // FR11: the audit row comes first and is not caught. If the log
+            // cannot be written, the file is not sent, so no patient file is
+            // ever served without a record of it.
+            await audit.record({
+                user_id: downloader.userId,
+                action: "chart.attachment_downloaded",
+                entity: "chart",
+                entity_id: attachment.chart_id,
+                ...downloader.origin,
+                details: { attachment_uuid: attachment.attachment_uuid },
+            });
             const data = await storage.read(attachment.storage_key);
             return { ok: true, data, fileType: attachment.file_type ?? "application/octet-stream", fileName: attachment.storage_key };
         }

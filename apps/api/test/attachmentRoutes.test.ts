@@ -12,13 +12,13 @@ import type { AttachmentService, DownloadResult, UploadResult } from "../src/ser
 const unused = async()=> { throw new Error("unused")};
 const repositories: Repositories = {
     charts: {
-        listCharts: async () => [], getChartById: async () => undefined, listChartsByPatientId: async () => [],
+        listCharts: async () => [], searchCharts: async () => ({ items: [], total: 0 }), getChartById: async () => undefined, listChartsByPatientId: async () => [],
         insertSubmitted: unused, findById: async () => undefined, findByUuid: async () => undefined,
         findNatureOfCallByDateRange: async () => [],
         findAmbulanceRunsByDateRange: async () => [],
         findClinicVisitsByDateRange: async () => [],
     },
-    patients: { getPatientById: async () => undefined, create: unused, findCandidates: async () => [] },
+    patients: { getPatientById: async () => undefined, create: unused, findCandidates: async () => [], searchByName: async () => [] },
 };
 
 

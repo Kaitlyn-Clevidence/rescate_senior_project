@@ -1,5 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
+// Updated: 12-06-2026
 // P5: MVP
 // Purpose: one chart section (vitals, medications, ...): either one set of
 // fields, or a list of rows the user can add to and remove from.
@@ -50,7 +51,7 @@ export function SectionForm({ section, many, fields, value, onChange, language, 
     const row = (value && !Array.isArray(value) ? value : {}) as Row
     return (
       <Stack spacing={2} component="section" aria-label={sectionTitle(section, language)}>
-        {!hideTitle && <Typography variant="h6" component="h2">{sectionTitle(section, language)}</Typography>}
+        {!hideTitle && <Typography variant="h5" component="h2">{sectionTitle(section, language)}</Typography>}
         {drawRow(row, `sections.${section}`, onChange)}
       </Stack>
     )
@@ -60,7 +61,7 @@ export function SectionForm({ section, many, fields, value, onChange, language, 
   const noun = rowName(section, language)
   return (
     <Stack spacing={2} component="section" aria-label={sectionTitle(section, language)}>
-      {!hideTitle && <Typography variant="h6" component="h2">{sectionTitle(section, language)}</Typography>}
+      {!hideTitle && <Typography variant="h5" component="h2">{sectionTitle(section, language)}</Typography>}
       {rows.map((row, i) => (
         <Card key={i} variant="outlined">
           <CardContent>

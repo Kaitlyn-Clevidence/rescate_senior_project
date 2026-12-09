@@ -7,6 +7,7 @@
 
 import type { FastifyInstance } from "fastify";
 import type { AddendumService, NoteRequest } from "../../services/AddendumService.js";
+import { originOf } from "../origin.js";
 
 const chartIdParams = {
     type: "object",
@@ -32,7 +33,7 @@ export function registerAddendumRoutes(app: FastifyInstance, addenda: AddendumSe
         "/charts/:id/notes",
         { config: { permission: "chart.append" }, schema: noteSchema },
         async (request, reply) => {
-            const result = await addenda.addNote(request.params.id, request.currentUser?.user_id ?? null, request.body);
+            const result = await addenda.addNote(request.params.id, request.currentUser?.user_id ?? null, request.body, originOf(request));
 
             if (!result.ok) {
                 const status = result.error === "chart_not_found" ? 404 : 409;

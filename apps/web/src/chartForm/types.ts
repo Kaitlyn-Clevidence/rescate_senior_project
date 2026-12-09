@@ -1,5 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
+// Updated: 12-06-2026
 // P5: MVP
 // Purpose: the shapes of what the chart form sends to and gets from the API
 
@@ -13,6 +14,15 @@ export interface StaffMember {
   role: Role
   certifications: string | null
   is_active: boolean
+}
+
+export interface PatientMatch {
+  patient_id: number
+  first_name: string | null
+  last_name: string | null
+  birth_date: string | null
+  estimated_age: number | null
+  gender: string | null
 }
 
 export interface Nature {

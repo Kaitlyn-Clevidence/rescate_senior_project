@@ -1,5 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
+// Updated: 12-06-2026
 // P5: MVP
 // Purpose: what to do with the problems the server reports. Each is
 // { field, code, message }: "field" is a dotted path to the input
@@ -8,7 +9,7 @@
 import { copy } from './copy'
 import type { Issue, Language } from './types'
 
-export type StepId = 'type' | 'call' | 'patient' | 'visit' | 'narrative' | 'consent' | 'review' | `section:${string}`
+export type StepId = 'type' | 'call' | 'patient' | 'visit' | 'narrative' | 'consent' | 'extras' | 'review' | `section:${string}`
 
 export function stepForIssue(issue: Issue): StepId {
   const field = issue.field

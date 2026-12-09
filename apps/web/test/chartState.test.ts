@@ -31,7 +31,7 @@ describe('chartState', () => {
     expect(includedSections(state, null)).toEqual([])
   })
 
-  it('adds every allowed section for a full chart, without sending the full_chart flag', () => {
+  it('shows every allowed section when show-all-sections is on, without sending the full_chart flag', () => {
     const state = { ...emptyDraft(), fullChart: true, sections: { vitals: [{ heart_rate: 70 }], medications: [{ name: 'x' }] } }
     expect(includedSections(state, definition)).toEqual(['vitals', 'medications', 'consent_forms'])
     const out = buildSubmission(state, definition)

@@ -1,7 +1,7 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-24-2026
 // P5: MVP
-// Purpose: tests NoteRepository and AttachmentRepository against a real MySQL
+// Purpose: tests AttachmentRepository against a real MySQL
 // database. Runs only when RUN_DB_TESTS is set. It makes its own provider user
 // and chart, tagged with a unique marker, and deletes only those rows.
 
@@ -11,11 +11,9 @@ import { config } from "../src/config/index.js";
 import { createDb } from "../src/db/index.js";
 import { createAttachmentRepository } from "../src/repositories/AttachmentRepository.js";
 import { createChartRepository } from "../src/repositories/ChartRepository.js";
-import { createNoteRepository } from "../src/repositories/NoteRepository.js";
 
-describe.skipIf(!process.env.RUN_DB_TESTS)("notes and attachments against MySQL", () => {
+describe.skipIf(!process.env.RUN_DB_TESTS)("attachments against MySQL", () => {
   const db = createDb(config.db);
-  const notes = createNoteRepository(db);
   const attachments = createAttachmentRepository(db);
   const marker = `NoteTest-${randomUUID().slice(0, 8)}`;
   let userId = 0;
@@ -52,57 +50,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("notes and attachments against MySQL"
     // deleting the chart also removes its notes and attachments (cascade)
     if (chartId) await db.deleteFrom("charts").where("chart_id", "=", chartId).execute();
     await db.deleteFrom("patients").where("last_name", "=", marker).execute();
+    // submitting a chart writes an audit row (FR11), and audit_log points at the user
+    await db.deleteFrom("audit_log").where("user_id", "in", db.selectFrom("users").select("user_id").where("username", "=", marker)).execute();
     await db.deleteFrom("users").where("username", "=", marker).execute();
     await db.destroy();
-  });
-
-  describe("notes", () => {
-    it("saves an addendum with its author and reason", async () => {
-      const saved = await notes.insert({
-        chart_id: chartId,
-        user_id: userId,
-        note: "  Added the discharge vitals.  ",
-        reason: "Left out at submit",
-      });
-
-      expect(saved).toMatchObject({
-        chart_id: chartId,
-        user_id: userId,
-        author_name: "Note Test Provider",
-        note: "Added the discharge vitals.",
-        reason: "Left out at submit",
-      });
-      expect(saved.note_id).toBeGreaterThan(0);
-      expect(saved.date_added).toBeInstanceOf(Date);
-    });
-
-    it("lists a chart's addenda oldest first", async () => {
-      await notes.insert({ chart_id: chartId, user_id: userId, note: "Second note", reason: "Follow up" });
-
-      const list = await notes.listByChart(chartId);
-
-      expect(list.map((n) => n.note)).toEqual(["Added the discharge vitals.", "Second note"]);
-    });
-
-    it("returns an empty list for a chart with no addenda", async () => {
-      expect(await notes.listByChart(99999999)).toEqual([]);
-    });
-
-    it("refuses a note for a chart that does not exist", async () => {
-      await expect(
-        notes.insert({ chart_id: 99999999, user_id: userId, note: "x", reason: "y" })
-      ).rejects.toThrow();
-    });
-
-    it("saves nothing when the reason is missing", async () => {
-      const before = (await notes.listByChart(chartId)).length;
-
-      await expect(
-        notes.insert({ chart_id: chartId, user_id: userId, note: "x", reason: " " })
-      ).rejects.toThrow("reason is required");
-
-      expect((await notes.listByChart(chartId)).length).toBe(before);
-    });
   });
 
   describe("attachments", () => {

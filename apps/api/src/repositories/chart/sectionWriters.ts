@@ -40,7 +40,6 @@ import { boolToDb } from "../helpers.js";
 const SIGNATURE_FILE_TYPE = "image/png";
 
 // ---- Call-type blocks: exactly one row per chart ----
-
 export async function writeClinicVisit(
   db: Kysely<Database>,
   chartId: number,
@@ -71,7 +70,6 @@ export async function writeAmbulanceCall(
       incident_location: ambulance.incident_location ?? null,
       incident_location_type: ambulance.incident_location_type ?? null,
       incident_address: ambulance.incident_address ?? null,
-      // NOT NULL in the DB with a default of false, so unanswered means 0.
       mass_casualty_incident: ambulance.mass_casualty_incident ? 1 : 0,
       patient_count: ambulance.patient_count ?? null,
       agencies: ambulance.agencies ?? null,
@@ -89,7 +87,6 @@ export async function writeAmbulanceCall(
 }
 
 // ---- Sections with many rows per chart ----
-
 export async function writeVitals(
   db: Kysely<Database>,
   chartId: number,
@@ -156,12 +153,9 @@ export async function writeMedicationsGiven(
 }
 
 // Saves each consent form. If a form carries a signature file (the patient's,
-// the witness's, or both), an attachment row is created for it first, because
-// chart_forms points at attachments, and the form is then linked to it. Only
+// the witness's, or both), an attachment row is created for it first. Only
 // the file's storage key and metadata are saved here; the file itself is put in
-// file storage by the service before this runs. The attachments are made with
-// the same database handle, so inside the chart save's transaction a failure
-// removes them along with everything else.
+// file storage by the service before this runs.
 export async function writeConsentForms(
   db: Kysely<Database>,
   chartId: number,
@@ -210,8 +204,6 @@ export async function writeConsentForms(
   await db.insertInto("chart_forms").values(rows).execute();
 }
 
-// Every crew member is a system user. chart_crew points at charts (since
-// 0005), so a clinic chart's provider can be saved too.
 export async function writeCrew(
   db: Kysely<Database>,
   chartId: number,
@@ -245,7 +237,6 @@ export async function writeProceduresPerformed(
         procedure_code: p.procedure_code,
         performed_at: p.performed_at,
         performed_by: p.performed_by,
-        // JSON column: mysql2 does not convert an object for us.
         details: p.details === undefined ? null : JSON.stringify(p.details),
         notes: p.notes ?? null,
       }))
@@ -292,19 +283,11 @@ export async function writePhysicalExam(
 }
 
 // ---- Sections with one row per chart ----
-
 export async function writeChartPatientInfo(
   db: Kysely<Database>,
   chartId: number,
   patientInfo: ChartPatientInfo
 ): Promise<void> {
-  // TODO: history_of_present_illness is NOT NULL in the DB but the short
-  // forms never collect it. Remove this check once the column is nullable.
-  if (patientInfo.history_of_present_illness === undefined) {
-    throw new Error(
-      "writeChartPatientInfo: history_of_present_illness is required by the database"
-    );
-  }
   await db
     .insertInto("chart_patient_info")
     .values({
@@ -312,9 +295,8 @@ export async function writeChartPatientInfo(
       weight: patientInfo.weight ?? null,
       classification: patientInfo.classification ?? null,
       braslow_color: patientInfo.braslow_color ?? null,
-      // SET column: stored as comma-separated text
       history_given_by: patientInfo.history_given_by?.join(",") ?? null,
-      history_of_present_illness: patientInfo.history_of_present_illness,
+      history_of_present_illness: patientInfo.history_of_present_illness ?? null,
       medication_allergies: patientInfo.medication_allergies ?? null,
       immunizations: patientInfo.immunizations ?? null,
       past_medical_history: patientInfo.past_medical_history ?? null,
@@ -354,7 +336,6 @@ export async function writeVehicleAccident(
     .values({
       chart_id: chartId,
       type: accident.type ?? null,
-      // SET columns: stored as comma-separated text
       impact: accident.impact?.join(",") ?? null,
       estimated_speed: accident.estimated_speed ?? null,
       safety_equipment: accident.safety_equipment?.join(",") ?? null,

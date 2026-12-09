@@ -6,7 +6,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp, type Repositories } from "../src/http/app.js";
-import type { ChartSummary } from "../src/repositories/ChartRepository.js";
+import type { ChartSearch, ChartSummary } from "../src/repositories/ChartRepository.js";
 import type { Patient } from "../src/repositories/PatientRepository.js";
 
 const chart1: ChartSummary = {
@@ -38,12 +38,18 @@ const izzy: Patient = {
   gender: "F",
 };
 
+const searches: ChartSearch[] = [];
+
 function makeRepositories(): Repositories {
   const charts = [chart1, chart2];
   const patients = [aidan, izzy];
   return {
     charts: {
       listCharts: async () => [chart2, chart1],
+      searchCharts: async (search) => {
+        searches.push(search);
+        return { items: [chart2, chart1], total: 2 };
+      },
       getChartById: async (id) => charts.find((c) => c.chart_id === id),
       listChartsByPatientId: async (patientId) =>
         patientId === 3 ? [chart2] : [],
@@ -58,6 +64,8 @@ function makeRepositories(): Repositories {
       getPatientById: async (id) => patients.find((p) => p.patient_id === id),
       create: async () => aidan,
       findCandidates: async () => [],
+      searchByName: async (tokens) =>
+        patients.filter((p) => tokens.every((t) => `${p.first_name} ${p.last_name}`.toLowerCase().includes(t.toLowerCase()))),
     },
   };
 }
@@ -88,6 +96,46 @@ describe("GET /charts", () => {
   });
 });
 
+describe("GET /charts/search", () => {
+  beforeEach(() => { searches.length = 0; });
+
+  it("returns a page and the total, with the defaults filled in", async () => {
+    const res = await app.inject({ method: "GET", url: "/charts/search" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().total).toBe(2);
+    expect(res.json().items).toHaveLength(2);
+    expect(searches[0]).toEqual({ tokens: [], from: undefined, to: undefined, sort: "date-desc", limit: 25, offset: 0 });
+  });
+
+  it("splits the search into words and passes the rest through", async () => {
+    await app.inject({
+      method: "GET",
+      url: "/charts/search?q=%20ana%20%20trauma&from=2026-01-01&to=2026-02-01&sort=name-asc&limit=10&offset=20",
+    });
+
+    expect(searches[0]).toEqual({
+      tokens: ["ana", "trauma"], from: "2026-01-01", to: "2026-02-01", sort: "name-asc", limit: 10, offset: 20,
+    });
+  });
+
+  it("keeps at most 8 words", async () => {
+    await app.inject({ method: "GET", url: "/charts/search?q=a+b+c+d+e+f+g+h+i+j" });
+
+    expect(searches[0].tokens).toHaveLength(8);
+  });
+
+  it.each([
+    "sort=sideways", "limit=0", "limit=101", "offset=-1", "from=yesterday", "q=" + "x".repeat(101),
+    "from=2026-02-01&to=2026-01-01",
+  ])("rejects %s with 400", async (query) => {
+    const res = await app.inject({ method: "GET", url: `/charts/search?${query}` });
+
+    expect(res.statusCode).toBe(400);
+    expect(searches).toHaveLength(0);
+  });
+});
+
 describe("GET /charts/:id", () => {
   it("returns one chart", async () => {
     const res = await app.inject({ method: "GET", url: "/charts/1" });
@@ -105,6 +153,29 @@ describe("GET /charts/:id", () => {
 
   it.each(["abc", "0", "-5", "1.5"])("rejects the bad id %s with 400", async (id) => {
     const res = await app.inject({ method: "GET", url: `/charts/${id}` });
+
+    expect(res.statusCode).toBe(400);
+  });
+});
+
+describe("GET /patients/search", () => {
+  it("finds an existing patient from parts of the name", async () => {
+    const res = await app.inject({ method: "GET", url: "/patients/search?q=aid%20mado" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toHaveLength(1);
+    expect(res.json()[0]).toMatchObject({ first_name: "Aidan", last_name: "Madonna" });
+  });
+
+  it("returns an empty list when no one matches", async () => {
+    const res = await app.inject({ method: "GET", url: "/patients/search?q=zzz" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual([]);
+  });
+
+  it("needs a search", async () => {
+    const res = await app.inject({ method: "GET", url: "/patients/search" });
 
     expect(res.statusCode).toBe(400);
   });

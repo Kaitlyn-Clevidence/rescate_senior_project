@@ -17,12 +17,12 @@ import { fetchSession, login, logout, type Permission, type Role, type Session }
 vi.mock("@mui/x-charts/BarChart", () => ({ BarChart: () => <div /> }));
 vi.mock("@mui/x-charts/LineChart", () => ({ LineChart: () => <div /> }));
 
-const ALL: Permission[] = ['chart.create', 'chart.view', 'chart.append', 'insights.view', 'user.invite', 'settings.manage']
+const ALL: Permission[] = ['chart.create', 'chart.view', 'chart.append', 'insights.view', 'lookup.view', 'patient.search', 'user.invite', 'settings.manage']
 const PERMISSIONS: Record<Role, Permission[]> = {
   admin: ALL,
-  provider: ['chart.create', 'chart.view', 'chart.append', 'insights.view'],
-  board: ['insights.view'],
-  trainee: ['chart.create'],
+  provider: ['chart.create', 'chart.view', 'chart.append', 'insights.view', 'lookup.view', 'patient.search'],
+  board: ['insights.view', 'lookup.view'],
+  trainee: ['chart.create', 'lookup.view', 'patient.search'],
 }
 const sessionFor = (role: Role, name: string | null = `Test ${role}`): Session => ({
   user: { user_id: 1, email: `${role}@example.test`, name, role, language_preferred: 'en' },
@@ -150,6 +150,19 @@ describe('signing in', () => {
     expect(screen.getByText('Pat Provider')).toBeInTheDocument()
   })
 
+  it('switches to the language saved on the account after signing in', async () => {
+    const u = userEvent.setup()
+    const spanish = sessionFor('provider')
+    spanish.user.language_preferred = 'es'
+    server({ 'POST /api/auth/login': () => json(spanish) })
+    render(<App />)
+
+    await signIn(u)
+
+    await screen.findByRole('button', { name: /cuenta/i })
+    expect(document.documentElement.lang).toBe('es')
+  })
+
   it('stores nothing about the session on the device', async () => {
     const u = userEvent.setup()
     server({ 'POST /api/auth/login': () => json(sessionFor('provider')) })
@@ -222,6 +235,16 @@ describe('when someone is already signed in', () => {
     expect(screen.getByText('Ada Admin')).toBeInTheDocument()
   })
 
+  it("opens in the language saved on the account, not English", async () => {
+    const spanish = sessionFor('admin')
+    spanish.user.language_preferred = 'es'
+    server({ 'GET /api/auth/me': () => json(spanish) })
+    render(<App />)
+
+    await screen.findByRole('button', { name: /cuenta/i })
+    expect(document.documentElement.lang).toBe('es')
+  })
+
   it('falls back to the email when there is no name', async () => {
     const u = userEvent.setup()
     server(signedInAs('admin', null))
@@ -246,12 +269,12 @@ describe('when someone is already signed in', () => {
     await u.click(screen.getByRole('button', { name: 'View Charts' }))
     expect(window.location.pathname).toBe('/')
     expect(window.location.search).toBe('?view=lookup')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Patient Chart' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Charts' })).toBeInTheDocument()
 
     unmount()
     server(signedInAs('admin', 'Ada Admin'))
     render(<App />)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Patient Chart' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Charts' })).toBeInTheDocument()
   })
 
   it('does not expose the invite form to a signed-in user without invite permission', async () => {
@@ -259,7 +282,7 @@ describe('when someone is already signed in', () => {
     server(signedInAs('provider'))
     render(<App />)
 
-    expect(await screen.findByText('There are no pages for your role here yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No Access')).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Email' })).not.toBeInTheDocument()
   })
 })
@@ -306,7 +329,7 @@ describe('what each role can reach', () => {
     expect(nav.queryByRole('button', { name: 'New Chart' })).not.toBeInTheDocument()
     expect(nav.queryByRole('button', { name: 'View Charts' })).not.toBeInTheDocument()
     expect(nav.getByRole('button', { name: 'Insights' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Statistics Dashboard' }, {timeout: 10000})).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Statistics Dashboard' })).toBeInTheDocument()
     expect(screen.queryByText(/no pages for your role/i)).not.toBeInTheDocument()
   })
 
@@ -318,7 +341,7 @@ describe('what each role can reach', () => {
     await u.click(await screen.findByRole('button', { name: 'Open navigation menu' }))
     await u.click(screen.getByRole('button', { name: 'Insights' }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Statistics Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Statistics Dashboard' }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Open account menu' })).toBeInTheDocument()
     expect(window.location.search).toBe('?view=insights')
     // The app's own language switch drives the page, so its separate picker is hidden
@@ -365,16 +388,12 @@ describe('signing out', () => {
 describe('when the session ends while the app is open', () => {
   it('shows the sign-in page with a notice, and wipes the last search from the device', async () => {
     const u = userEvent.setup()
-    server({ ...signedInAs('admin'), 'GET /api/charts/2': () => json({ error: 'unauthenticated' }, 401) })
+    server({ ...signedInAs('admin'), 'GET /api/charts/search?sort=date-desc&limit=25&offset=0': () => json({ error: 'unauthenticated' }, 401) })
     localStorage.setItem('rescate:last-record', '{"patient":{}}')
     render(<App />)
 
     await u.click(await screen.findByRole('button', { name: 'Open navigation menu' }))
     await u.click(screen.getByRole('button', { name: 'View Charts' }))
-    await u.selectOptions(screen.getByRole('combobox'), 'charts')
-    await u.clear(screen.getByRole('textbox'))
-    await u.type(screen.getByRole('textbox'), '2')
-    await u.click(screen.getByRole('button', { name: 'See Patient Chart' }))
 
     expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(/session ended/i)

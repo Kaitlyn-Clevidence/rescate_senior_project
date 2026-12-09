@@ -120,8 +120,8 @@ describe('Now buttons inside the open box', () => {
   })
 })
 
-describe('SummarySidebar full chart box', () => {
-  const fullBox = () => panel().queryByRole('checkbox', { name: 'Full chart (summary)' })
+describe('SummarySidebar show-all-sections box', () => {
+  const fullBox = () => panel().queryByRole('checkbox', { name: 'Show all sections (summary)' })
 
   it('is offered under Transport?, and toggles the draft', async () => {
     const u = userEvent.setup()

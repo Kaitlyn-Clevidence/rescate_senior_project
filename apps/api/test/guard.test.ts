@@ -63,13 +63,13 @@ function makeApp() {
   const app = buildApp(
     {
       charts: {
-        listCharts: async () => [], getChartById: async () => undefined, listChartsByPatientId: async () => [],
+        listCharts: async () => [], searchCharts: async () => ({ items: [], total: 0 }), getChartById: async () => undefined, listChartsByPatientId: async () => [],
         insertSubmitted: async () => ({ chart_id: 0, chart_uuid: "" }), findById: async () => undefined,
         findByUuid: async () => undefined,
         findNatureOfCallByDateRange: async () => [], findAmbulanceRunsByDateRange: async () => [],
         findClinicVisitsByDateRange: async () => [],
       },
-      patients: { getPatientById: async () => undefined, create: async () => { throw new Error("unused"); }, findCandidates: async () => [] },
+      patients: { getPatientById: async () => undefined, create: async () => { throw new Error("unused"); }, findCandidates: async () => [], searchByName: async () => [] },
     },
     {
       auth,
@@ -147,7 +147,9 @@ const ROUTES = [
   { name: "chart.view (detail)", method: "GET", url: "/charts/1/detail", allowed: ["admin", "provider"] },
   { name: "chart.view (notes)", method: "GET", url: "/charts/1/notes", allowed: ["admin", "provider"] },
   { name: "chart.view (attachments)", method: "GET", url: "/charts/1/attachments", allowed: ["admin", "provider"] },
-  { name: "chart.create (lookup)", method: "GET", url: "/form/natures", allowed: ["admin", "provider", "trainee"] },
+  { name: "lookup.view", method: "GET", url: "/form/natures", allowed: ["admin", "provider", "board", "trainee"] },
+  { name: "chart.create (lookup)", method: "GET", url: "/form/incident-number", allowed: ["admin", "provider", "trainee"] },
+  { name: "patient.search", method: "GET", url: "/patients/search?q=ab", allowed: ["admin", "provider", "trainee"] },
   { name: "chart.create (submit)", method: "POST", url: "/charts", allowed: ["admin", "provider", "trainee"] },
   { name: "chart.append", method: "POST", url: "/charts/1/notes", allowed: ["admin", "provider"] },
   { name: "user.invite", method: "POST", url: "/users/invite", allowed: ["admin"] },

@@ -275,6 +275,20 @@ interface NewChartBase {
   incident_number?: string;
   trauma_cause_id?: number;
   sections: ChartSections;
+  notes?: NewChartNote[];
+  attachments?: NewChartAttachment[];
+}
+
+export interface NewChartNote {
+  note: string;
+  reason: string;
+}
+
+export interface NewChartAttachment {
+  storage_key: string;
+  file_type: string;
+  original_name?: string;
+  size_bytes: number;
 }
 
 export interface NewClinicChart extends NewChartBase {

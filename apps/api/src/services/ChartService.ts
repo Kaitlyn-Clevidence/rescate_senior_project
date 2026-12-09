@@ -7,7 +7,7 @@
 // It also answers the questions the form asks while it is being filled in:
 // which natures exist, and which sections a chart needs.
 //
-// Rules (docs/tiered-form-plan.md, sections 2 and 5):
+// Rules (the sponsor's tiered-form requirements):
 //  - admin and provider: the chart is saved, with them as creator
 //  - trainee: the chart is checked like any other and then discarded, never saved
 //  - board: not allowed to create charts
@@ -23,6 +23,7 @@ import {
   type NatureOfCall,
   type NewAmbulanceChart,
   type NewChart,
+  type NewChartAttachment,
   type NewClinicChart,
 } from "../domain/Chart.js";
 import { INCIDENT_NUMBER_PATTERN, generateIncidentNumber } from "../domain/incidentNumber.js";
@@ -36,11 +37,15 @@ import {
   usesFullChart,
   type SectionKey,
 } from "../domain/sections.js";
+import type { AuditOrigin } from "../repositories/auditWriter.js";
 import type { ChartRepository } from "../repositories/ChartRepository.js";
 import type { PatientRepository } from "../repositories/PatientRepository.js";
 import type { TraumaCauseRepository } from "../repositories/TraumaCauseRepository.js";
 import type { Role, UserRepository } from "../repositories/UserRepository.js";
 import { isDuplicateKeyError } from "../repositories/helpers.js";
+import { MAX_ATTACHMENT_BYTES, detectFileType } from "./AttachmentService.js";
+import type { StorageService } from "./StorageService.js";
+import { randomUUID } from "node:crypto";
 import { ForbiddenError, ValidationError, type Issue } from "./errors.js";
 
 // ---- What the service receives and returns ----
@@ -64,6 +69,19 @@ export type ChartSubmission = (
   | Omit<NewClinicChart, "created_by">
   | Omit<NewAmbulanceChart, "created_by">
 ) & { options?: SubmitOptions };
+
+export interface SubmitExtras {
+  notes?: string[];
+  files?: { data: Buffer; originalName: string | null }[];
+  // Where the request came from, for the audit row the repository writes in
+  // the same transaction as the chart.
+  origin?: AuditOrigin;
+}
+
+export const MAX_NOTES = 20;
+export const MAX_NOTE_LENGTH = 5000;
+export const MAX_FILES = 10;
+export const WITH_CHART_REASON = "Entered with the chart";
 
 export type SubmitResult =
   | { status: "saved"; chart_id: number; chart_uuid: string }
@@ -93,10 +111,11 @@ export interface ChartServiceDeps {
   patients: Pick<PatientRepository, "getPatientById">;
   users: Pick<UserRepository, "findByIds">;
   traumaCauses: Pick<TraumaCauseRepository, "findById">;
+  storage?: Pick<StorageService, "save" | "remove">;
 }
 
 export interface ChartService {
-  submit(actor: Actor, submission: ChartSubmission): Promise<SubmitResult>;
+  submit(actor: Actor, submission: ChartSubmission, extras?: SubmitExtras): Promise<SubmitResult>;
   // A fresh incident number for a chart about to be filled in. The server is the
   // only maker of these, and the database keeps them unique.
   newIncidentNumber(): string;
@@ -145,7 +164,7 @@ export function createChartService(deps: ChartServiceDeps): ChartService {
     };
   }
 
-  async function validate(submission: ChartSubmission): Promise<Issue[]> {
+  async function validate(submission: ChartSubmission, extras: SubmitExtras): Promise<Issue[]> {
     const issues: Issue[] = [];
     const add = (field: string, code: string, message: string) =>
       issues.push({ field, code, message });
@@ -304,25 +323,33 @@ export function createChartService(deps: ChartServiceDeps): ChartService {
       else if (!cause.is_active) add("trauma_cause_id", "inactive", "That trauma cause is no longer offered");
     }
 
+    // ---- notes and files written with the chart ----
+    const notes = extras.notes ?? [];
+    if (notes.length > MAX_NOTES) add("notes", "too_many", `A chart can have at most ${MAX_NOTES} notes at submission`);
+    notes.forEach((n, i) => {
+      if (isBlank(n)) add(`notes.${i}`, "required", "A note cannot be empty");
+      else if (n.trim().length > MAX_NOTE_LENGTH) add(`notes.${i}`, "too_long", `A note can be at most ${MAX_NOTE_LENGTH} characters`);
+    });
+    const files = extras.files ?? [];
+    if (files.length > MAX_FILES) add("attachments", "too_many", `A chart can have at most ${MAX_FILES} attachments at submission`);
+    files.forEach((f, i) => {
+      if (f.data.length === 0) add(`attachments.${i}`, "empty_file", "The file is empty");
+      else if (f.data.length > MAX_ATTACHMENT_BYTES) add(`attachments.${i}`, "file_too_large", "The file is over 10 MB");
+      else if (!detectFileType(f.data)) add(`attachments.${i}`, "unsupported_file_type", "Only JPEG, PNG, HEIC or PDF files can be attached");
+    });
+
     return issues;
   }
 
   // The chart as the repository wants it: the creator set from who is logged
-  // in, the checkboxes removed, and the history of present illness filled in.
+  // in and the checkboxes removed.
   function toNewChart(actor: Actor, submission: ChartSubmission): NewChart {
     const { options: _options, ...rest } = submission;
-    const sections = { ...(rest.sections ?? {}) };
-    // TODO: chart_patient_info.history_of_present_illness is NOT NULL in the
-    // database, but the short forms never collect it. Store an empty string
-    // until the column is made nullable (schema request to the SQL owner).
-    if (sections.chart_patient_info && sections.chart_patient_info.history_of_present_illness === undefined) {
-      sections.chart_patient_info = { ...sections.chart_patient_info, history_of_present_illness: "" };
-    }
-    return { ...rest, sections, created_by: actor.user_id } as NewChart;
+    return { ...rest, sections: { ...(rest.sections ?? {}) }, created_by: actor.user_id } as NewChart;
   }
 
   return {
-    async submit(actor, submission) {
+    async submit(actor, submission, extras = {}) {
       if (actor.role === "board") {
         throw new ForbiddenError("Board members cannot create charts");
       }
@@ -330,7 +357,7 @@ export function createChartService(deps: ChartServiceDeps): ChartService {
         throw new ForbiddenError("This user cannot create charts");
       }
 
-      const issues = await validate(submission);
+      const issues = await validate(submission, extras);
       if (issues.length > 0) throw new ValidationError(issues);
 
       // A trainee's chart is practice: the same checks, then thrown away.
@@ -339,15 +366,46 @@ export function createChartService(deps: ChartServiceDeps): ChartService {
       // The incident number must be unique. A clash is very unlikely, but if the
       // database reports one, the chart gets a new number and is saved again
       // (the failed attempt was rolled back whole).
-      let number = submission.incident_number ?? generateIncidentNumber();
-      for (let attempt = 1; ; attempt += 1) {
-        try {
-          const saved = await deps.charts.insertSubmitted({ ...toNewChart(actor, submission), incident_number: number });
-          return { status: "saved", chart_id: saved.chart_id, chart_uuid: saved.chart_uuid };
-        } catch (error) {
-          if (!isDuplicateKeyError(error) || attempt >= MAX_NUMBER_ATTEMPTS) throw error;
-          number = generateIncidentNumber();
+      // Files go to storage first (a database cannot hold them). If the chart is
+      // not saved after all, they are removed again, so nothing is left behind.
+      const files = extras.files ?? [];
+      if (files.length > 0 && !deps.storage) throw new Error("ChartService: attachments need a storage service");
+      const stored: NewChartAttachment[] = [];
+      try {
+        for (const f of files) {
+          const type = detectFileType(f.data)!; // checked in validate
+          const key = `${randomUUID()}.${type.extension}`;
+          await deps.storage!.save(key, f.data);
+          stored.push({
+            storage_key: key,
+            file_type: type.mime,
+            original_name: f.originalName?.slice(0, 255) || undefined,
+            size_bytes: f.data.length,
+          });
         }
+        const notes = (extras.notes ?? []).map((n) => ({ note: n.trim(), reason: WITH_CHART_REASON }));
+
+        let number = submission.incident_number ?? generateIncidentNumber();
+        for (let attempt = 1; ; attempt += 1) {
+          try {
+            const saved = await deps.charts.insertSubmitted(
+              {
+                ...toNewChart(actor, submission),
+                incident_number: number,
+                notes,
+                attachments: stored,
+              },
+              extras.origin
+            );
+            return { status: "saved", chart_id: saved.chart_id, chart_uuid: saved.chart_uuid };
+          } catch (error) {
+            if (!isDuplicateKeyError(error) || attempt >= MAX_NUMBER_ATTEMPTS) throw error;
+            number = generateIncidentNumber();
+          }
+        }
+      } catch (error) {
+        await Promise.allSettled(stored.map((a) => deps.storage!.remove(a.storage_key)));
+        throw error;
       }
     },
 

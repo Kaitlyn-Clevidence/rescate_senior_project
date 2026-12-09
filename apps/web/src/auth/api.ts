@@ -13,6 +13,9 @@ export type Permission =
   | 'chart.view'
   | 'chart.append'
   | 'insights.view'
+  | 'lookup.view'
+  | 'patient.search'
+  | 'audit.view'
   | 'user.invite'
   | 'settings.manage'
 

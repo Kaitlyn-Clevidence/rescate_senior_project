@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { can, ROLE_PERMISSIONS, type Permission } from "../src/http/permissions.js";
 
 const EVERYTHING: Permission[] = [
-  "chart.create", "chart.view", "chart.append", "insights.view", "user.invite", "settings.manage",
+  "chart.create", "chart.view", "chart.append", "insights.view", "lookup.view", "patient.search",
+  "audit.view", "user.invite", "settings.manage",
 ];
 
 describe("role permissions", () => {
@@ -18,20 +19,34 @@ describe("role permissions", () => {
 
   it("lets a provider create, view and append to charts, and see insights, but not invite or change settings", () => {
     expect([...ROLE_PERMISSIONS.provider].sort()).toEqual(
-      ["chart.append", "chart.create", "chart.view", "insights.view"]
+      ["chart.append", "chart.create", "chart.view", "insights.view", "lookup.view", "patient.search"]
     );
     expect(can("provider", "user.invite")).toBe(false);
     expect(can("provider", "settings.manage")).toBe(false);
   });
 
-  it("lets a board member see insights and nothing else", () => {
-    expect([...ROLE_PERMISSIONS.board]).toEqual(["insights.view"]);
+  it("lets a board member see insights and read the nature labels, and nothing else", () => {
+    expect([...ROLE_PERMISSIONS.board].sort()).toEqual(["insights.view", "lookup.view"]);
   });
 
-  it("lets a trainee fill in the form and nothing else: no viewing, no appending", () => {
-    expect([...ROLE_PERMISSIONS.trainee]).toEqual(["chart.create"]);
+  it("lets a trainee fill in the form and search for an existing patient, but not view or append to charts", () => {
+    expect([...ROLE_PERMISSIONS.trainee].sort()).toEqual(["chart.create", "lookup.view", "patient.search"]);
     expect(can("trainee", "chart.view")).toBe(false);
     expect(can("trainee", "chart.append")).toBe(false);
+  });
+
+  it("gives every role the reference-data lookup, and keeps patient search from the board", () => {
+    for (const role of ["admin", "provider", "board", "trainee"] as const) {
+      expect(can(role, "lookup.view"), role).toBe(true);
+    }
+    expect(can("board", "patient.search")).toBe(false);
+  });
+
+  it("only an admin may read the audit log", () => {
+    expect(can("admin", "audit.view")).toBe(true);
+    for (const role of ["provider", "board", "trainee"] as const) {
+      expect(can(role, "audit.view"), role).toBe(false);
+    }
   });
 
   it("only an admin may invite people or change settings", () => {

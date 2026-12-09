@@ -167,7 +167,7 @@ export interface ChartPatientInfoTable {
     | "White" | "Blue" | "Orange" | "Green"
     | null;
   history_given_by: string | null; // SET('patient','family','other')
-  history_of_present_illness: string;
+  history_of_present_illness: string | null;
   medication_allergies: string | null;
   immunizations: string | null;
   past_medical_history: string | null;

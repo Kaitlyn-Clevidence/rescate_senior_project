@@ -184,7 +184,7 @@ describe("what is passed on to be saved", () => {
     });
   });
 
-  it("fills in an empty history of present illness when a short form never collects it", async () => {
+  it("leaves the history of present illness unset when a short form never collects it", async () => {
     const { service, inserted } = setup();
     const injection = bpCheck({
       nature_of_call: "injection",
@@ -198,7 +198,7 @@ describe("what is passed on to be saved", () => {
 
     await service.submit(provider, injection);
 
-    expect(inserted[0].sections.chart_patient_info?.history_of_present_illness).toBe("");
+    expect(inserted[0].sections.chart_patient_info?.history_of_present_illness).toBeUndefined();
     expect(inserted[0].sections.chart_patient_info?.medication_allergies).toBe("none");
   });
 

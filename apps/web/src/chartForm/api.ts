@@ -1,5 +1,5 @@
 // Author(s): Kaitlyn Clevidence
-// Started: 11-28-2026
+// Started: 12-06-2026
 // P5: MVP
 // Purpose: the chart form's connection to the API. Every call goes to /api/...
 // (the Vite proxy removes the "/api"). The login cookie goes along on its own.
@@ -7,7 +7,7 @@
 
 import { reportUnauthorized } from '../auth/unauthorized'
 import type {
-  ChartDetail, FieldDescriptions, FormDefinition, Issue, Nature, Role,
+  ChartDetail, FieldDescriptions, PatientMatch, FormDefinition, Issue, Nature, Role,
   StaffMember, Submission, SubmitResult, TraumaCause,
 } from './types'
 
@@ -32,14 +32,15 @@ interface Options {
 
 async function request<T>(path: string, options: Options = {}): Promise<{ status: number; data: T }> {
   const headers: Record<string, string> = {}
-  if (options.body !== undefined) headers['content-type'] = 'application/json'
+  const isForm = options.body instanceof FormData // the browser sets the multipart header itself
+  if (options.body !== undefined && !isForm) headers['content-type'] = 'application/json'
 
   let response: Response
   try {
     response = await fetch(`/api${path}`, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
     })
   } catch {
     throw new ApiError(0, 'network', 'The server could not be reached')
@@ -108,8 +109,19 @@ export const api = {
     return (await request<StaffMember[]>(role ? `/form/staff?role=${role}` : '/form/staff')).data
   },
 
-  async submit(chart: Submission): Promise<SubmitResult> {
-    return (await request<SubmitResult>('/charts', { method: 'POST', body: chart })).data
+  async submit(chart: Submission, files: File[] = []): Promise<SubmitResult> {
+    let body: unknown = chart
+    if (files.length > 0) {
+      const form = new FormData()
+      form.append('chart', JSON.stringify(chart))
+      for (const file of files) form.append('files', file)
+      body = form
+    }
+    return (await request<SubmitResult>('/charts', { method: 'POST', body })).data
+  },
+
+  async searchPatients(q: string): Promise<PatientMatch[]> {
+    return (await request<PatientMatch[]>(`/patients/search?${new URLSearchParams({ q: q.trim() })}`)).data
   },
 
   async detail(chartId: number): Promise<ChartDetail> {

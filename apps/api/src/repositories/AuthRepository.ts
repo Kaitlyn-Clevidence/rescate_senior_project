@@ -24,7 +24,6 @@ export interface AuthRepository {
   recordFailedAttempt(userId: number): Promise<number>;
   lockAccount(userId: number, until: Date): Promise<void>;
   recordSuccessfulLogin(userId: number, now: Date): Promise<void>;
-  // True if an active admin who finished setup exists (someone who can log in)
   hasLoginAdmin(): Promise<boolean>;
 }
 
