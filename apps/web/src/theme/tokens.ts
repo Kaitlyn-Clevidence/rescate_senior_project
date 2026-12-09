@@ -11,7 +11,8 @@ export const palette = {
   blue700: '#395c81',
   blue800: '#20354a',
   blue900: '#1a2a3a',
-  red500: '#e0443d',
+  red300: '#ff8a80', // error text on the dark backgrounds (6.4:1 on bg, 5.5:1 on surface)
+  red700: '#b3261e', // error text on the light backgrounds (6.5:1 on white, 6.0:1 on bg)
   white: '#ffffff',
 } as const
 
@@ -43,7 +44,7 @@ export const roles: Record<'light' | 'dark', Roles> = {
     primaryHover: palette.blue800,
     onPrimary: palette.white,
     focus: palette.blue500,
-    danger: palette.red500,
+    danger: palette.red700,
   },
   dark: {
     bg: palette.blue900,
@@ -57,7 +58,7 @@ export const roles: Record<'light' | 'dark', Roles> = {
     primaryHover: palette.blue200,
     onPrimary: palette.blue900,
     focus: palette.blue300,
-    danger: palette.red500,
+    danger: palette.red300,
   },
 }
 

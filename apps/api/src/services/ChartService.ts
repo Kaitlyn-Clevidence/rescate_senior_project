@@ -7,7 +7,7 @@
 // It also answers the questions the form asks while it is being filled in:
 // which natures exist, and which sections a chart needs.
 //
-// Rules (docs/tiered-form-plan.md, sections 2 and 5):
+// Rules (the sponsor's tiered-form requirements):
 //  - admin and provider: the chart is saved, with them as creator
 //  - trainee: the chart is checked like any other and then discarded, never saved
 //  - board: not allowed to create charts

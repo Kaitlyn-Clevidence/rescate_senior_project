@@ -167,7 +167,7 @@ Other files: `index.html`, `vite.config.ts` (the dev proxy sends `/api` to port 
 
 ## 8. Things to know about this repo
 - **`docs/` is gitignored** (see line 10 of `.gitignore`); only `docs/append_to_chart.md` was added by force. Edits to the other documents, including this one, stay on this computer unless the ignore rule is changed or the files are added with `git add -f`.
-- **`README.md` points to `docs/README.md`**, which does not exist, and several documents link to `todo.md`, `backend.md` and `decisions.md`, which do not exist either.
+- **`README.md` no longer links to untracked docs.** The local files in `docs/` have had their links to the missing `todo.md`, `backend.md`, `decisions.md` and `frontend.md` removed.
 - **`apps/api/src/db/types.ts`** still says in its header that it covers migrations 0001 to 0009; it also has the `0010` tables.
 - **Not built yet:** password reset, the 90-day password expiry, two-factor sign-in, and the insights and settings pages (their permissions exist, but no routes do).
 

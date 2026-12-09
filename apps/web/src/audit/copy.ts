@@ -65,6 +65,7 @@ export const copy: Record<Language, AuditCopy> = {
       server: 'The audit log could not be loaded.',
     },
     actions: {
+      'chart.view': 'Chart viewed',
       'chart.submit': 'Chart submitted',
       'chart.note_added': 'Note added to a chart',
       'chart.attachment_added': 'File added to a chart',
@@ -105,6 +106,7 @@ export const copy: Record<Language, AuditCopy> = {
       server: 'No se pudo cargar el registro de auditoría.',
     },
     actions: {
+      'chart.view': 'Expediente consultado',
       'chart.submit': 'Expediente enviado',
       'chart.note_added': 'Nota agregada a un expediente',
       'chart.attachment_added': 'Archivo agregado a un expediente',
