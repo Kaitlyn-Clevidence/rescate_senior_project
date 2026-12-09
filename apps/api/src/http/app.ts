@@ -17,6 +17,7 @@ import { registerAuditRoutes } from "./routes/audit.js";
 import type { AttachmentService } from "../services/AttachmentService.js";
 import { registerAttachmentRoutes } from "./routes/attachments.js";
 import { registerAddendumRoutes } from "./routes/addenda.js"
+import { registerAdminRoutes} from "./routes/admin.js";
 import type { AccountService } from "../services/AccountService.js"
 import { registerAccountRoutes } from "./routes/accounts.js";
 import { config } from "../config/index.js";
@@ -204,6 +205,10 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
   }
   if(services.accounts){
     registerAccountRoutes(app, services.accounts);
+        registerAdminRoutes(app, {
+      accounts: services.accounts,
+      getActorId: (request) => request.currentUser?.user_id,
+    });
   }
   if (services.auth) {
     registerAuthRoutes(app, services.auth, { secureCookie: config.cookieSecure });

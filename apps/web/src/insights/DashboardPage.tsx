@@ -25,17 +25,15 @@ function defaultRange(): { start: Dayjs; end: Dayjs } {
   return { start: end.subtract(6, "day"), end };
 }
 
-// Inside the app shell, the shell's language switch drives the page and the
-// page's own language picker is hidden.
+
 export default function Dashboard({ language: shellLanguage }: { language?: Language } = {}) {
   const [ownLanguage, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
   const language = shellLanguage ?? ownLanguage;
   const [{ start, end }, setRange] = useState(defaultRange);
   const [report, setReport] = useState<DashboardReport | undefined>();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<ApiError | Error | null>(null);
+  const [settled, setSettled] = useState<{ key: string; error: ApiError | Error | null } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-
+  
   const t = copy[language];
   const locale = language;
 
@@ -44,25 +42,26 @@ export default function Dashboard({ language: shellLanguage }: { language?: Lang
     [start, end],
   );
 
+  const requestKey = rangeInvalid ? null : `${start.format(DATE_FORMAT)}|${end.format(DATE_FORMAT)}|${reloadKey}`;
+  const loading = requestKey !== null && settled?.key !== requestKey;
+  const error = settled !== null && settled.key === requestKey ? settled.error : null;
+
   useEffect(() => {
-    if (rangeInvalid) return;
+    if (requestKey === null) return;
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
 
     getDashboard({ startDate: start.format(DATE_FORMAT), endDate: end.format(DATE_FORMAT) }, controller.signal)
       .then((data) => {
         setReport(data);
-        setLoading(false);
+        setSettled({ key: requestKey, error: null });
       })
       .catch((err: Error) => {
         if (err.name === "AbortError") return;
-        setError(err);
-        setLoading(false);
+        setSettled({ key: requestKey, error: err });
       });
 
     return () => controller.abort();
-  }, [start, end, rangeInvalid, reloadKey]);
+  }, [requestKey, start, end]);
 
   const reset = useCallback(() => setRange(defaultRange()), []);
 

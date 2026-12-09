@@ -15,9 +15,7 @@ interface DashboardQuery {
 const dateOnly = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" } as const;
 
 export async function reportRoutes(app: FastifyInstance, opts: { reportService: ReportService }) {
-  app.get<{ Querystring: DashboardQuery }>(
-    "/dashboard",
-    {
+  app.get<{ Querystring: DashboardQuery }>("/dashboard",{
       config: { permission: "insights.view" },
       // Malformed dates are rejected by Fastify with a 400 and a { message } body.
       schema: {
@@ -29,6 +27,7 @@ export async function reportRoutes(app: FastifyInstance, opts: { reportService: 
       },
     },
     async (request, reply) => {
+      //const filters = request.query;
       try {
         return await opts.reportService.getDashboard(request.query);
       } catch (err) {

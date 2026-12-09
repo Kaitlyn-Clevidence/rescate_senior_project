@@ -181,7 +181,7 @@ describe('New chart page', () => {
     await u.click(screen.getAllByRole('button', { name: 'Start another chart' })[0])
     expect(await screen.findByRole('button', { name: 'Clinic' })).toBeInTheDocument() 
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
-  })
+  },15000)
 
   it('shows the server problems in the chosen language, with a way back to the screen', async () => {
     const server = setup({

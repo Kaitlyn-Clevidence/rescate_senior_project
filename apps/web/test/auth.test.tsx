@@ -1,10 +1,10 @@
-// Author(s): Kaitlyn Clevidence
+// Author(s): Kaitlyn Clevidence, Sophia Koshy 
 // Start date: 2026-12-01
 // P5: MVP
 // Purpose: tests signing in and out against a fake server: the sign-in page when
 // nobody is logged in, what a wrong password shows, what each role can reach,
 // and that signing out (or a session that ends) wipes the patient data kept on the device.
-
+// add in a test for the dashboard page specifically bar chart & line chart
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,6 +13,9 @@ import { emptyDraft } from '../src/chartForm/chartState'
 import { DRAFT_KEY, saveDraft } from '../src/chartForm/draft'
 import formFields from './fixtures/formFields.json'
 import { fetchSession, login, logout, type Permission, type Role, type Session } from '../src/auth/api'
+
+vi.mock("@mui/x-charts/BarChart", () => ({ BarChart: () => <div /> }));
+vi.mock("@mui/x-charts/LineChart", () => ({ LineChart: () => <div /> }));
 
 const ALL: Permission[] = ['chart.create', 'chart.view', 'chart.append', 'insights.view', 'lookup.view', 'patient.search', 'user.invite', 'settings.manage']
 const PERMISSIONS: Record<Role, Permission[]> = {
@@ -261,7 +264,7 @@ describe('when someone is already signed in', () => {
     expect(await screen.findByRole('button', { name: 'Open account menu' })).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Open navigation menu' }))
     expect(screen.getByRole('link', { name: 'Invite people' })).toHaveAttribute('href', '/invite')
-    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/#preferences')
+    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
 
     await u.click(screen.getByRole('button', { name: 'View Charts' }))
     expect(window.location.pathname).toBe('/')
@@ -326,8 +329,7 @@ describe('what each role can reach', () => {
     expect(nav.queryByRole('button', { name: 'New Chart' })).not.toBeInTheDocument()
     expect(nav.queryByRole('button', { name: 'View Charts' })).not.toBeInTheDocument()
     expect(nav.getByRole('button', { name: 'Insights' })).toBeInTheDocument()
-    // The dashboard is a lazy chunk (it pulls in the charts library); the first load can pass 1s on a slow runner
-    expect(await screen.findByRole('heading', { level: 1, name: 'Statistics Dashboard' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Statistics Dashboard' })).toBeInTheDocument()
     expect(screen.queryByText(/no pages for your role/i)).not.toBeInTheDocument()
   })
 

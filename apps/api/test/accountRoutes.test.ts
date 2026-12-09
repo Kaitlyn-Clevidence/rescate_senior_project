@@ -32,6 +32,9 @@ function makeAccounts() {
   let setupResult: SetupResult = { ok: true };
 
   const accounts: AccountService = {
+    listUsers: async () => ({ ok: false, error: "forbidden" } as const),
+    changeRole: async () => ({ ok: false, error: "forbidden" } as const),
+    removeUser: async () => ({ ok: false, error: "forbidden" } as const),
     invite: async (invitedBy, request) => { calls.invites.push({ invitedBy, request }); return inviteResult; },
     completeSetup: async (request) => { calls.setups.push(request); return setupResult; },
   };

@@ -27,6 +27,9 @@ function makeUsers(){
         findByIds: async () => [],
         listActive: async () => [],
         listProviders: async () => [],
+        listAll: async () => [],
+        updateRole: async () => {},
+        setActive: async () => {},
         findByEmail: async(email)=> {
             const user = users.find((u)=>u.email === email);
             if(!user) {
