@@ -1,6 +1,6 @@
 // Author(s): Sophia Koshy
 // Start date: 2026-12-02
-// Last updated: 2026-12-02
+// Last updated: 2026-12-08
 // P5: MVP
 // Purpose: Settings page for admins to manage users, including changing roles and removing users. 
 
@@ -69,29 +69,27 @@ function messageFor(error: unknown, t: Copy): string {
 export default function AdminSettingsPage() {
   const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<unknown>(null);
+  const [loaded, setLoaded] = useState<{ key: number; error: unknown } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
   const [notice, setNotice] = useState<Notice | null>(null);
   const [pendingRemove, setPendingRemove] = useState<AdminUser | null>(null);
 
   const t = copy[language];
+  const loading = loaded?.key !== reloadKey;
+  const loadError = loaded !== null && loaded.key === reloadKey ? loaded.error : null;
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setLoadError(null);
 
     listUsers(controller.signal)
       .then((list) => {
         setUsers(list);
-        setLoading(false);
+        setLoaded({ key: reloadKey, error: null });
       })
       .catch((err: Error) => {
         if (err.name === "AbortError") return;
-        setLoadError(err);
-        setLoading(false);
+        setLoaded({ key: reloadKey, error: err });
       });
 
     return () => controller.abort();
