@@ -37,7 +37,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
-import { useThemePreference } from "../theme/useThemePreference";
+import { useThemePreference, type ThemePreference } from "../theme/useThemePreference";
 import { ApiError, changeRole, listUsers, removeUser, ROLES, type AdminUser, type Role, type UserStatus } from "./api";
 import { copy, DEFAULT_LANGUAGE, LANGUAGES, type Copy, type Language } from "./copy";
 
@@ -70,9 +70,22 @@ function messageFor(error: unknown, t: Copy): string {
   return t.errors.generic;
 }
 
-export default function AdminSettingsPage() {
-  const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
-  const { theme, setTheme } = useThemePreference();
+// Inside the app shell the nav bar owns language and theme, so the page follows them;
+// on its own the page keeps its own.
+interface AdminSettingsPageProps {
+  language?: Language;
+  onLanguageChange?: (language: Language) => void;
+  theme?: ThemePreference;
+  onThemeChange?: (theme: ThemePreference) => void;
+}
+
+export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
+  const [ownLanguage, setOwnLanguage] = useState<Language>(DEFAULT_LANGUAGE);
+  const ownTheme = useThemePreference();
+  const language = props.language ?? ownLanguage;
+  const setLanguage = props.onLanguageChange ?? setOwnLanguage;
+  const theme = props.theme ?? ownTheme.theme;
+  const setTheme = props.onThemeChange ?? ownTheme.setTheme;
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loaded, setLoaded] = useState<{ key: number; error: unknown } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);

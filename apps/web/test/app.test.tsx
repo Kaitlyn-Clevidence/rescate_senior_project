@@ -96,7 +96,7 @@ describe('navigation menus', () => {
 
     const navigation = screen.getByRole('navigation', { name: 'Open navigation menu' })
     expect(navigation).toHaveAttribute('data-state', 'open')
-    expect(within(navigation).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#preferences')
+    expect(within(navigation).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
     expect(within(navigation).getByRole('button', { name: 'New Chart' })).toBeEnabled()
     expect(within(navigation).getByRole('button', { name: 'Insights' })).toBeEnabled()
 
@@ -362,5 +362,19 @@ describe('browsing the list of charts', () => {
   it('shows an error when the list cannot be loaded', async () => {
     openList(() => json({ error: 'boom' }, 500))
     expect(await screen.findByText('Unable to load the list of charts')).toBeInTheDocument()
+  })
+  it('shows the nav bar on the admin settings page', async () => {
+    window.history.pushState(null, '', '/admin/settings')
+    mockRoutes({ '/api/admin/users': () => json({ users: [] }) })
+    const settingsSession: Session = { ...adminSession, permissions: [...adminSession.permissions, 'user.manage'] }
+    try {
+      render(<AppContent session={settingsSession} language="en" onLanguageChange={() => {}} theme="system" onThemeChange={() => {}} onLogout={() => {}} />)
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Admin settings' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Open navigation menu' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Open account menu' })).toBeInTheDocument()
+    } finally {
+      window.history.pushState(null, '', '/')
+    }
   })
 })

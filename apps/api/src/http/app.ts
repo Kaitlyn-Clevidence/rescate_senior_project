@@ -207,7 +207,7 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
     registerAccountRoutes(app, services.accounts);
         registerAdminRoutes(app, {
       accounts: services.accounts,
-      getActorId: () => undefined,   // TEMP until it reads the logged-in user
+      getActorId: (request) => request.currentUser?.user_id,
     });
   }
   if (services.auth) {

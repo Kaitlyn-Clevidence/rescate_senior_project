@@ -66,7 +66,9 @@ async function request(path: string, init: RequestInit = {}): Promise<unknown> {
 
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
-    const code = KNOWN_CODES.find((c) => c === body.error) ?? "server";
+    // the route guard answers a missing or expired session with "unauthenticated"
+    const sent = body.error === "unauthenticated" ? "unauthorized" : body.error;
+    const code = KNOWN_CODES.find((c) => c === sent) ?? "server";
     throw new ApiError(code, body.message ?? response.statusText, response.status);
   }
 

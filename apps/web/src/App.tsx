@@ -24,6 +24,7 @@ import { useAppMenus } from './AppMenus'
 import { inviteCopy } from './account/copy'
 import { copy as insightsCopy } from './insights/copy'
 import { copy as auditCopy } from './audit/copy'
+import { copy as settingsCopy } from './settings/copy'
 import './App.css'
 
 const InvitePage = lazy(() =>
@@ -32,9 +33,10 @@ const InvitePage = lazy(() =>
 // Loaded only when opened: the chart libraries are large
 const DashboardPage = lazy(() => import('./insights/DashboardPage'))
 const AuditPage = lazy(() => import('./audit/AuditPage'))
+const AdminSettingsPage = lazy(() => import('./settings/AdminSettingsPage'))
 
 type Language = 'en' | 'es'
-type View = 'lookup' | 'chart' | 'invite' | 'insights' | 'audit' | 'none'
+type View = 'lookup' | 'chart' | 'invite' | 'insights' | 'audit' | 'settings' | 'none'
 
 const copy = {
   en: {
@@ -73,6 +75,9 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
     if (window.location.pathname === '/invite') {
       return session.permissions.includes('user.invite') ? 'invite' : 'none'
     }
+    if (window.location.pathname === '/admin/settings') {
+      return session.permissions.includes('user.manage') ? 'settings' : 'none'
+    }
     const requestedView = new URLSearchParams(window.location.search).get('view')
     if (requestedView === 'chart' && session.permissions.includes('chart.create')) return 'chart'
     if (requestedView === 'lookup' && session.permissions.includes('chart.view')) return 'lookup'
@@ -87,6 +92,7 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
   const pageTitle = view === 'invite' ? inviteCopy[language].title
     : view === 'insights' ? insightsCopy[language].title
     : view === 'audit' ? auditCopy[language].title
+    : view === 'settings' ? settingsCopy[language].title
     : view === 'chart' ? text.newChart : view === 'none' ? 'Rescate de San Carlos' : text.charts
 
   useEffect(() => {
@@ -151,6 +157,23 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
             }
           >
             <AuditPage language={language} checkSignedIn={checkSignedIn} />
+          </Suspense>
+        )}
+
+        {view === 'settings' && (
+          <Suspense
+            fallback={
+              <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '10rem' }}>
+                <CircularProgress aria-label={text.loading} />
+              </Box>
+            }
+          >
+            <AdminSettingsPage
+              language={language}
+              onLanguageChange={onLanguageChange}
+              theme={theme}
+              onThemeChange={onThemeChange}
+            />
           </Suspense>
         )}
 

@@ -44,10 +44,10 @@ afterEach(async () => {
   await app.close();
 });
 
-describe("GET /api/admin/users", () => {
+describe("GET /admin/users", () => {
   it("returns 401 when nobody is logged in", async () => {
     ({ app } = buildApp({ actorId: undefined }));
-    const res = await app.inject({ method: "GET", url: "/api/admin/users" });
+    const res = await app.inject({ method: "GET", url: "/admin/users" });
     expect(res.statusCode).toBe(401);
   });
 
@@ -55,7 +55,7 @@ describe("GET /api/admin/users", () => {
     const users = [{ user_id: 1, name: "Ada", email: "a@x.org", role: "admin" as const, status: "active" as const }];
     ({ app } = buildApp({ actorId: 1, list: { ok: true, users } }));
 
-    const res = await app.inject({ method: "GET", url: "/api/admin/users" });
+    const res = await app.inject({ method: "GET", url: "/admin/users" });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ users });
@@ -63,18 +63,18 @@ describe("GET /api/admin/users", () => {
 
   it("returns 403 when the service says forbidden", async () => {
     ({ app } = buildApp({ actorId: 2, list: { ok: false, error: "forbidden" } }));
-    const res = await app.inject({ method: "GET", url: "/api/admin/users" });
+    const res = await app.inject({ method: "GET", url: "/admin/users" });
     expect(res.statusCode).toBe(403);
     expect(res.json().error).toBe("forbidden");
   });
 });
 
-describe("PATCH /api/admin/users/:userId/role", () => {
+describe("PATCH /admin/users/:userId/role", () => {
   it("changes the role, passing the actor and target to the service", async () => {
     let calls: unknown[][];
     ({ app, calls } = buildApp({ actorId: 1 }));
 
-    const res = await app.inject({ method: "PATCH", url: "/api/admin/users/2/role", payload: { role: "board" } });
+    const res = await app.inject({ method: "PATCH", url: "/admin/users/2/role", payload: { role: "board" } });
 
     expect(res.statusCode).toBe(200);
     expect(calls).toEqual([["changeRole", 1, 2, "board"]]);
@@ -82,30 +82,30 @@ describe("PATCH /api/admin/users/:userId/role", () => {
 
   it("rejects a role that does not exist", async () => {
     ({ app } = buildApp({ actorId: 1 }));
-    const res = await app.inject({ method: "PATCH", url: "/api/admin/users/2/role", payload: { role: "superuser" } });
+    const res = await app.inject({ method: "PATCH", url: "/admin/users/2/role", payload: { role: "superuser" } });
     expect(res.statusCode).toBe(400);
   });
 
   it("returns 409 when an admin targets themselves", async () => {
     ({ app } = buildApp({ actorId: 1, action: { ok: false, error: "cannot_modify_self" } }));
-    const res = await app.inject({ method: "PATCH", url: "/api/admin/users/1/role", payload: { role: "trainee" } });
+    const res = await app.inject({ method: "PATCH", url: "/admin/users/1/role", payload: { role: "trainee" } });
     expect(res.statusCode).toBe(409);
     expect(res.json().error).toBe("cannot_modify_self");
   });
 
   it("returns 404 for an unknown user", async () => {
     ({ app } = buildApp({ actorId: 1, action: { ok: false, error: "not_found" } }));
-    const res = await app.inject({ method: "PATCH", url: "/api/admin/users/99/role", payload: { role: "board" } });
+    const res = await app.inject({ method: "PATCH", url: "/admin/users/99/role", payload: { role: "board" } });
     expect(res.statusCode).toBe(404);
   });
 });
 
-describe("POST /api/admin/users/:userId/terminate", () => {
+describe("POST /admin/users/:userId/terminate", () => {
   it("removes (terminates) the account", async () => {
     let calls: unknown[][];
     ({ app, calls } = buildApp({ actorId: 1 }));
 
-    const res = await app.inject({ method: "POST", url: "/api/admin/users/2/terminate" });
+    const res = await app.inject({ method: "POST", url: "/admin/users/2/terminate" });
 
     expect(res.statusCode).toBe(200);
     expect(calls).toEqual([["removeUser", 1, 2]]);
@@ -113,13 +113,13 @@ describe("POST /api/admin/users/:userId/terminate", () => {
 
   it("returns 401 when nobody is logged in", async () => {
     ({ app } = buildApp({ actorId: undefined }));
-    const res = await app.inject({ method: "POST", url: "/api/admin/users/2/terminate" });
+    const res = await app.inject({ method: "POST", url: "/admin/users/2/terminate" });
     expect(res.statusCode).toBe(401);
   });
 
   it("rejects a non-numeric user id", async () => {
     ({ app } = buildApp({ actorId: 1 }));
-    const res = await app.inject({ method: "POST", url: "/api/admin/users/abc/terminate" });
+    const res = await app.inject({ method: "POST", url: "/admin/users/abc/terminate" });
     expect(res.statusCode).toBe(400);
   });
 });
