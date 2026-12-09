@@ -1,6 +1,6 @@
 // Author(s): Sophia Koshy
 // Start date: 2026-12-02
-// Last updated: 2026-12-02
+// Last updated: 2026-12-08
 // P5: MVP
 // Purpose: the text of the admin settings page, in English and Spanish
 
@@ -29,8 +29,11 @@ export interface Copy {
   };
   roles: Record<Role, string>;
   statuses: Record<UserStatus, string>;
+  yourSettings: string;
+  accountManagement: string;
+  theme: { label: string; system: string; light: string; dark: string },
   actions: {
-    edit: string;
+    resetPassword: string;
     remove: string;
     editFor: (who: string) => string;
     removeFor: (who: string) => string;
@@ -83,8 +86,11 @@ const en: Copy = {
     invited: "Invited",
     terminated: "Terminated",
   },
+  yourSettings: "Your settings",
+  accountManagement: "Account management",
+  theme: { label: "Theme", system: "Auto", light: "Light", dark: "Dark" },
   actions: {
-    edit: "Edit",
+    resetPassword: "Reset password",
     remove: "Remove",
     editFor: (who) => `Edit password for ${who}`,
     removeFor: (who) => `Remove ${who}`,
@@ -138,8 +144,11 @@ const es: Copy = {
     invited: "Invitado",
     terminated: "Dado de baja",
   },
+  yourSettings: "Tus configuraciones",
+  accountManagement: "Administración de cuentas",
+  theme: { label: "Tema", system: "Auto", light: "Claro", dark: "Oscuro" },
   actions: {
-    edit: "Editar",
+    resetPassword: "Restablecer contraseña",
     remove: "Eliminar",
     editFor: (who) => `Editar la contraseña de ${who}`,
     removeFor: (who) => `Eliminar a ${who}`,

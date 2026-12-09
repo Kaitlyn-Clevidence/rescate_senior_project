@@ -20,6 +20,7 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  Divider,
   MenuItem,
   Paper,
   Select,
@@ -32,12 +33,15 @@ import {
   TableHead,
   TableRow,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
+import { useThemePreference } from "../theme/useThemePreference";
 import { ApiError, changeRole, listUsers, removeUser, ROLES, type AdminUser, type Role, type UserStatus } from "./api";
 import { copy, DEFAULT_LANGUAGE, LANGUAGES, type Copy, type Language } from "./copy";
 
-const CHANGE_PASSWORD_PATH = "/change-password";
+const RESET_PASSWORD_PATH = "/resetPassword";
 const INVITE_PATH = "/invite";
 
 const STATUS_COLOR: Record<UserStatus, "success" | "warning" | "default"> = {
@@ -68,6 +72,7 @@ function messageFor(error: unknown, t: Copy): string {
 
 export default function AdminSettingsPage() {
   const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
+  const { theme, setTheme } = useThemePreference();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loaded, setLoaded] = useState<{ key: number; error: unknown } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -141,33 +146,55 @@ export default function AdminSettingsPage() {
 
   return (
     <Container maxWidth="lg" sx={{ py: 3 }}>
-      <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 3, justifyContent: "space-between" }}>
+      <Typography variant="h4" component="h1" sx={{ mb: 3 }}>
+        {t.title}
+      </Typography>
+
+      <Typography variant="h6" component="h2" sx={{ mb: 1.5 }}>
+        {t.yourSettings}
+      </Typography>
+      <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+        <TextField
+          select
+          size="small"
+          label={t.language.label}
+          value={language}
+          onChange={(e) => setLanguage(e.target.value as Language)}
+          sx={{ minWidth: 140 }}
+        >
+          {LANGUAGES.map((l) => (
+            <MenuItem key={l} value={l}>
+              {t.language[l]}
+            </MenuItem>
+          ))}
+        </TextField>
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={theme}
+          aria-label={t.theme.label}
+          onChange={(_, value) => {
+            if (value) setTheme(value as typeof theme);
+          }}
+        >
+          <ToggleButton value="system">{t.theme.system}</ToggleButton>
+          <ToggleButton value="light">{t.theme.light}</ToggleButton>
+          <ToggleButton value="dark">{t.theme.dark}</ToggleButton>
+        </ToggleButtonGroup>
+      </Stack>
+
+      <Divider sx={{ my: 3 }} />
+
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mb: 2, justifyContent: "space-between" }}>
         <Box>
-          <Typography variant="h4" component="h1">
-            {t.title}
+          <Typography variant="h6" component="h2">
+            {t.accountManagement}
           </Typography>
           <Typography color="text.secondary">{t.subtitle}</Typography>
         </Box>
-
-        <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
-          <TextField
-            select
-            size="small"
-            label={t.language.label}
-            value={language}
-            onChange={(e) => setLanguage(e.target.value as Language)}
-            sx={{ minWidth: 120 }}
-          >
-            {LANGUAGES.map((l) => (
-              <MenuItem key={l} value={l}>
-                {t.language[l]}
-              </MenuItem>
-            ))}
-          </TextField>
-          <Button variant="contained" href={INVITE_PATH}>
-            {t.inviteButton}
-          </Button>
-        </Stack>
+        <Button variant="contained" href={INVITE_PATH} sx={{ alignSelf: { sm: "center" } }}>
+          {t.inviteButton}
+        </Button>
       </Stack>
 
       {loadError !== null && (
@@ -244,11 +271,11 @@ export default function AdminSettingsPage() {
                     <TableCell align="right">
                       <Button
                         size="small"
-                        href={`${CHANGE_PASSWORD_PATH}?userId=${u.user_id}`}
+                        href={`${RESET_PASSWORD_PATH}?userId=${u.user_id}`}
                         disabled={terminated}
-                        aria-label={t.actions.editFor(who)}
+                        aria-label={t.actions.resetPassword}
                       >
-                        {t.actions.edit}
+                        {t.actions.resetPassword}
                       </Button>
                       <Button
                         size="small"

@@ -1,6 +1,6 @@
 // Author(s): Sophia Koshy
 // Start date: 2026-12-02
-// Last updated: 2026-12-02
+// Last updated: 2026-12-08
 // P5: MVP
 // Purpose: test the admin settings page
 
@@ -54,15 +54,13 @@ describe("AdminSettingsPage", () => {
     expect(screen.getByRole("link", { name: "Invite new user" })).toHaveAttribute("href", "/invite");
   });
 
-  it("points Edit at the (future) change-password page for that user", async () => {
+  it("points Reset password at the reset-password page for that user", async () => {
     render(<AdminSettingsPage />);
-    await screen.findByText("Nina Nurse");
+    await screen.findByText("Nina Nurse");  const row = (await screen.findByText("Nina Nurse")).closest("tr")!;  // use Nina's real email from your fixture "nina@example.test"
+    const link = within(row).getByRole("link", { name: "Reset password" });
 
-    expect(screen.getByRole("link", { name: "Edit password for Nina Nurse" })).toHaveAttribute(
-      "href",
-      "/change-password?userId=2",
-    );
-  });
+  expect(link).toHaveAttribute("href", "/resetPassword?userId=2");  // use Nina's real user_id
+});
 
   it("changes a role from the dropdown and confirms it", async () => {
     render(<AdminSettingsPage />);

@@ -17,6 +17,7 @@ export type Permission =
   | 'patient.search'
   | 'audit.view'
   | 'user.invite'
+  | 'user.manage'
   | 'settings.manage'
 
 export interface AuthUser {
