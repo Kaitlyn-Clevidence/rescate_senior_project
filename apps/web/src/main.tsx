@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { SetupPage } from './account/SetupPage'
 import ThemeBridge from './theme/ThemeBridge'
+import UserSettingsPage from './settings/UserSettingsPage.tsx'
 
 // The invite email links to /setup?token=...
 const path = window.location.pathname
@@ -18,6 +19,7 @@ const token = new URLSearchParams(window.location.search).get('token')
 function pageFor(path: string) {
   if (path === '/setup') return <ThemeBridge><SetupPage token={token} /></ThemeBridge>
   if (path === '/change-password') return <ThemeBridge><div /></ThemeBridge>  
+  if (path === '/settings') return <ThemeBridge><UserSettingsPage /></ThemeBridge>
   return <App />
 }
 

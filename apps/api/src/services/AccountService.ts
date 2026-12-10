@@ -9,7 +9,6 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-//import type { Language, Role, UserRepository } from "../repositories/UserRepository.js";
 import type { MailService } from "./MailService.js";
 import type { Language, Role, User, UserRepository } from "../repositories/UserRepository.js";
 
@@ -62,9 +61,20 @@ export type AdminError = "forbidden" | "not_found" | "cannot_modify_self";
 export type ListUsersResult = | { ok: true; users: AdminUser[] } | { ok: false; error: "forbidden" };
 export type AdminActionResult = | { ok: true } | { ok: false; error: AdminError };
 
+// --- admin settings ----------------
+export interface UserSettings {
+    email: string;
+    name: string | null;
+    role: Role;
+    language: Language; // users.language_preferred
+}
+
+export type SettingsResult = | { ok: true; settings: UserSettings } | { ok: false; error: "not_found" };
+
 export interface AccountService {
     invite(invitedBy: number | null, request: InviteRequest): Promise<InviteResult>;
     completeSetup(request: SetupRequest): Promise<SetupResult>;
+    getSettings(userId: number): Promise<SettingsResult>;
 
     // Admin only. 
     listUsers(actorId: number): Promise<ListUsersResult>;
@@ -154,6 +164,20 @@ export function createAccountService(
             const passwordHash = await bcrypt.hash(request.password, BCRYPT_COST);
             await users.completeSetup(userId, { name: request.name.trim(), username: request.username?.trim() || null, phone: request.phone?.trim() || null, password_hash: passwordHash, }, now());
             return { ok: true };
+        },
+        async getSettings(userId) {
+            const account = await users.findAccountById(userId);
+            // A terminated account has no settings page: it can no longer sign in
+            if (!account || account.is_active !== 1) return { ok: false, error: "not_found" };
+            return {
+                ok: true,
+                settings: {
+                    email: account.email,
+                    name: account.name,
+                    role: account.role,
+                    language: account.language_preferred,
+                },
+            };
         },
         async listUsers(actorId) {
             if (!(await actorIsAdmin(actorId))) return { ok: false, error: "forbidden" };

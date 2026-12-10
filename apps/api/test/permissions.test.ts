@@ -19,18 +19,18 @@ describe("role permissions", () => {
 
   it("lets a provider create, view and append to charts, and see insights, but not invite or change settings", () => {
     expect([...ROLE_PERMISSIONS.provider].sort()).toEqual(
-      ["chart.append", "chart.create", "chart.view", "insights.view", "lookup.view", "patient.search"]
+      ["chart.append", "chart.create", "chart.view", "insights.view", "lookup.view", "patient.search", "settings.view"]
     );
     expect(can("provider", "user.invite")).toBe(false);
     expect(can("provider", "settings.manage")).toBe(false);
   });
 
   it("lets a board member see insights and read the nature labels, and nothing else", () => {
-    expect([...ROLE_PERMISSIONS.board].sort()).toEqual(["insights.view", "lookup.view"]);
+    expect([...ROLE_PERMISSIONS.board].sort()).toEqual(["insights.view", "lookup.view", "settings.view"]);
   });
 
   it("lets a trainee fill in the form and search for an existing patient, but not view or append to charts", () => {
-    expect([...ROLE_PERMISSIONS.trainee].sort()).toEqual(["chart.create", "lookup.view", "patient.search"]);
+    expect([...ROLE_PERMISSIONS.trainee].sort()).toEqual(["chart.create", "lookup.view", "patient.search", "settings.view"]);
     expect(can("trainee", "chart.view")).toBe(false);
     expect(can("trainee", "chart.append")).toBe(false);
   });

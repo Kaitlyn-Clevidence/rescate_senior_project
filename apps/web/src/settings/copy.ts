@@ -31,7 +31,20 @@ export interface Copy {
   statuses: Record<UserStatus, string>;
   yourSettings: string;
   accountManagement: string;
-  theme: { label: string; system: string; light: string; dark: string },
+  theme: { 
+    label: string; 
+    system: string; 
+    light: string; 
+    dark: string 
+  },
+  userSettings: { 
+    title: string; 
+    subtitle: string; 
+    loading: string; 
+    email: string; 
+    password: string; 
+    resetPasswordButton: string 
+  };
   actions: {
     resetPassword: string;
     remove: string;
@@ -88,7 +101,20 @@ const en: Copy = {
   },
   yourSettings: "Your settings",
   accountManagement: "Account management",
-  theme: { label: "Theme", system: "Auto", light: "Light", dark: "Dark" },
+  theme: { 
+    label: "Theme", 
+    system: "Auto", 
+    light: "Light", 
+    dark: "Dark" 
+  },
+  userSettings: { 
+    title: "My settings", 
+    subtitle: "Manage your personal information and preferences", 
+    loading: "Loading your settings…", 
+    email: "Email", 
+    password: "Password", 
+    resetPasswordButton: "Reset password" 
+  },
   actions: {
     resetPassword: "Reset password",
     remove: "Remove",
@@ -152,6 +178,14 @@ const es: Copy = {
     remove: "Eliminar",
     editFor: (who) => `Editar la contraseña de ${who}`,
     removeFor: (who) => `Eliminar a ${who}`,
+  },
+  userSettings: { 
+    title: "Mis Ajustes", 
+    subtitle: "Gestiona tu información personal y tus preferencias", 
+    loading: "Cargando tu configuración…", 
+    email: "correo electrónico", 
+    password: "Contraseña", 
+    resetPasswordButton: "Restablecer Contraseña" 
   },
   removeDialog: {
     title: "¿Eliminar esta cuenta?",

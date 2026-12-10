@@ -90,7 +90,7 @@ describe("UserRepository", () => {
     // the account methods are from the login branch (invites, setup links); the staff
     // lookups are the chart form's. Nothing here removes a user or edits a role.
     expect(Object.keys(createUserRepository(db)).sort()).toEqual([
-      "completeSetup", "consumeToken", "create", "findByEmail", "findById", "findByIds",
+      "completeSetup", "consumeToken", "create", "findAccountById", "findByEmail", "findById", "findByIds",
       "listActive", "listAll", "listProviders", "saveToken", "setActive", "updateRole",
     ]);
   });

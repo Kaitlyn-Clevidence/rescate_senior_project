@@ -1,12 +1,13 @@
 // Author(s): Isabel Sullivan, Kaitlyn Clevidence, Sophia Koshy
 // Start date: 2026-11-12
-// Last updated: 2026-12-02
+// Last updated: 2026-12-09
 // P5: MVP
 // Purpose: data layer repository for the users and user_tokens tables;
 // saves invited users, finds users by email, stores and uses up
 // single-use setup/reset tokens (issue #12, FR1, FR3, FR4), and looks up
 // staff members for crew/provider selection
 // added admin settings to list users, change roles, and change status
+// added getSettings functionality
 
 import type { Kysely } from "kysely";
 import type { Database, Role } from "../db/types.js";
@@ -71,6 +72,10 @@ export interface UserRepository {
     listActive(role?: Role): Promise<StaffMember[]>;
     listProviders(): Promise<StaffMember[]>;
 
+    // --- account settings ---
+    // One account with its email and language (never the password hash), or undefined.
+    findAccountById(userId: number): Promise<User | undefined>;
+
     // --- admin settings ---
     listAll(): Promise<User[]>;
     updateRole(userId: number, role: Role): Promise<void>;
@@ -101,7 +106,6 @@ export function createUserRepository(db: Kysely<Database>): UserRepository {
         const rows = await query.orderBy("name").orderBy("user_id").execute();
         return rows.map(toStaffMember);
     };
-
     return {
         findByEmail: (email: string) =>
             db
@@ -187,7 +191,13 @@ export function createUserRepository(db: Kysely<Database>): UserRepository {
                 .execute();
             return rows.map(toStaffMember);
         },
-
+        findAccountById: (userId) =>
+            db
+                .selectFrom("users")
+                .select(userColumns)
+                .where("user_id", "=", userId)
+                .executeTakeFirst(),
+                
         listActive,
         listProviders: () => listActive("provider"),
 

@@ -47,10 +47,10 @@ export function useAppMenus({ session, language, onLogout, onSelectView }: AppMe
   const accountRef = useRef<HTMLDivElement | null>(null)
   const text = copy[language]
   const can = (permission: Permission) => session?.permissions.includes(permission) ?? false
-  const settingsHref = window.location.pathname === '/invite' ? '/#preferences' : '#preferences'
+  //????const settingsHref = window.location.pathname === '/invite' ? '/#preferences' : '#preferences'
   // Admins get their own settings followed by account management; everyone else keeps the
   // language and theme controls in the top bar (a User settings page will replace this later)
-  const settingsTarget = can('user.manage') ? '/admin/settings' : settingsHref
+  const settingsTarget = can('user.manage') ? '/admin/settings' : '/settings'
 
   useEffect(() => {
     const closeMenus = (event: PointerEvent) => {
@@ -139,6 +139,9 @@ export function useAppMenus({ session, language, onLogout, onSelectView }: AppMe
               {text.invite}
             </a>
           )}
+          <a className="dropdown-link" href={settingsTarget} onClick={() => setNavigationMenuState('closing')}>
+            {text.settings}
+          </a>
         </Box>
       )}
     </div>

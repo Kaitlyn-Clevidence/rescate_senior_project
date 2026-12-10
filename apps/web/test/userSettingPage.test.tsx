@@ -1,0 +1,107 @@
+
+// Author(s): Sophia Koshy
+// Start date: 2026-12-09
+// Last updated: 2026-12-09
+// P5: MVP
+// Purpose:
+ 
+
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import "@testing-library/jest-dom/vitest";
+import { ApiError, getMySettings, type UserSettings } from "../src/settings/api";
+import UserSettingsPage from "../src/settings/UserSettingsPage";
+
+// Keep the real ApiError, but replace the network call.
+vi.mock("../src/settings/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/settings/api")>();
+  return { ...actual, getMySettings: vi.fn() };
+});
+
+// The page's theme comes from the app's preference hook; use a simple stand-in.
+const setTheme = vi.fn();
+vi.mock("../src/theme/useThemePreference", () => ({
+  useThemePreference: () => ({ theme: "system", setTheme }),
+}));
+
+const mockedGet = vi.mocked(getMySettings);
+
+const nina: UserSettings = { email: "nina@x.org", name: "Nina Nurse", role: "provider", language: "en" };
+
+beforeEach(() => {
+  mockedGet.mockReset().mockResolvedValue(nina);
+  setTheme.mockReset();
+});
+afterEach(cleanup);
+
+describe("UserSettingsPage", () => {
+  it("shows the person's own email", async () => {
+    render(<UserSettingsPage />);
+
+    expect(await screen.findByText("nina@x.org")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "My settings" })).toBeInTheDocument();
+  });
+
+  it("starts in the language saved on the account", async () => {
+    mockedGet.mockResolvedValue({ ...nina, language: "es" });
+    render(<UserSettingsPage />);
+
+    //expect(await screen.findByRole("heading", { name: "Mi configuración" })).toBeInTheDocument();
+    //expect(await screen.findByRole("heading", { name: "Mi configuración" })).toBeInTheDocument();
+    //expect(screen.getByRole("button", { name: "Restablecer contraseña" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Mis Ajustes" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restablecer Contraseña" })).toBeInTheDocument();
+
+  });
+
+  it("switches the page language from the dropdown", async () => {
+    render(<UserSettingsPage />);
+    await screen.findByText("nina@x.org");
+
+    await userEvent.click(screen.getByRole("combobox", { name: "Language" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Español" }));
+
+    //expect(screen.getByRole("heading", { name: "Mi configuración" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Mis Ajustes" })).toBeInTheDocument();
+  });
+
+  it("changes the theme from the toggle", async () => {
+    render(<UserSettingsPage />);
+    await screen.findByText("nina@x.org");
+
+    await userEvent.click(screen.getByRole("button", { name: "Dark" }));
+
+    expect(setTheme).toHaveBeenCalledWith("dark");
+  });
+
+  it("has a Reset password button that does nothing yet", async () => {
+    render(<UserSettingsPage />);
+    await screen.findByText("nina@x.org");
+
+    const button = screen.getByRole("button", { name: "Reset password" });
+
+    expect(button).toBeEnabled();
+    await userEvent.click(button); // must not throw or navigate
+    expect(screen.getByText("nina@x.org")).toBeInTheDocument();
+  });
+
+  it("shows an error with a Retry button when the settings cannot be loaded", async () => {
+    mockedGet.mockRejectedValueOnce(new ApiError("network", "Network error"));
+    render(<UserSettingsPage />);
+
+    expect(await screen.findByText(/Could not reach the server/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("nina@x.org")).toBeInTheDocument();
+    expect(mockedGet).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks the person to sign in when the session has ended", async () => {
+    mockedGet.mockRejectedValue(new ApiError("unauthorized", "Please sign in.", 401));
+    render(<UserSettingsPage />);
+
+    expect(await screen.findByText("Please sign in to continue.")).toBeInTheDocument();
+  });
+});

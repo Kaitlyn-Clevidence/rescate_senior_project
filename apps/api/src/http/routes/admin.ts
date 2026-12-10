@@ -4,6 +4,7 @@
 // P5: MVP
 // Purpose: the admin routes for the settings page
 
+// ADMIN SETTINGS - ALL OTHER USER SETTINGS FOUND UNDER api/src/http/routes/settings.ts
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { ASSIGNABLE_ROLES, type AccountService, type AdminError } from "../../services/AccountService.js";
 import type { Role } from "../../repositories/UserRepository.js";
