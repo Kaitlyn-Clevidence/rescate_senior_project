@@ -36,7 +36,6 @@ const copy = {
     signingIn: 'Signing in...',
     register: 'Register',
     sessionEnded: 'Your session ended. Please sign in again.',
-    reset: 'Password reset is not available yet. Contact your administrator.',
     registration: 'Accounts are by invitation. Contact your administrator.',
     errors: {
       invalid_credentials: 'Incorrect email or password.',
@@ -55,7 +54,6 @@ const copy = {
     signingIn: 'Iniciando sesión...',
     register: 'Registrarse',
     sessionEnded: 'Su sesión terminó. Inicie sesión de nuevo.',
-    reset: 'El restablecimiento de contraseña aún no está disponible. Comuníquese con su administrador.',
     registration: 'Las cuentas son por invitación. Comuníquese con su administrador.',
     errors: {
       invalid_credentials: 'Correo electrónico o contraseña incorrectos.',
@@ -181,8 +179,8 @@ export default function LoginPage({
                 <Button
                   className="login-text-action"
                   color="primary"
-                  type="button"
-                  onClick={() => setNotice(text.reset)}
+                  component="a"
+                  href="/forgot-password"
                 >
                   {text.forgotPassword}
                 </Button>

@@ -4,6 +4,7 @@
 // Purpose: tests UserRepository with a fake database: the SQL it sends, the
 // guard for an empty id list, and how it converts what the driver hands back.
 
+import type { CompiledQuery } from "kysely";
 import { describe, expect, it } from "vitest";
 import { createUserRepository } from "../src/repositories/UserRepository.js";
 import { makeDb, makeDbReturning } from "./support/fakeDb.js";
@@ -84,14 +85,26 @@ describe("UserRepository", () => {
     });
   });
 
-  it("offers the staff lookups and the invite and setup methods, and no way to delete or edit a user", () => {
+  it("offers account and staff methods without general user deletion or editing", () => {
     const { db } = makeDb();
 
-    // the account methods are from the login branch (invites, setup links); the staff
-    // lookups are the chart form's. Nothing here removes a user or edits a role.
+    // Password reset is the only method that edits an account outside of setup.
     expect(Object.keys(createUserRepository(db)).sort()).toEqual([
-      "completeSetup", "consumeToken", "create", "findByEmail", "findById", "findByIds",
+      "completePasswordReset", "completeSetup", "consumeToken", "create", "findByEmail", "findById", "findByIds",
       "listActive", "listAll", "listProviders", "saveToken", "setActive", "updateRole",
     ]);
+  });
+
+  it("updates the password and revokes existing sessions as one operation", async () => {
+    const queries: CompiledQuery[] = [];
+    const db = makeDbReturning([], queries);
+
+    await expect(createUserRepository(db).completePasswordReset(7, "password-hash", new Date())).resolves.toBeUndefined();
+    expect(queries).toHaveLength(2);
+    expect(queries[0].sql).toContain("update `users`");
+    expect(queries[0].sql).toContain("`password_hash` = ?");
+    expect(queries[0].parameters[0]).toBe("password-hash");
+    expect(queries[1].sql).toContain("delete from `sessions`");
+    expect(queries[1].parameters).toEqual([7]);
   });
 });

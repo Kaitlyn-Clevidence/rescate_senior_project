@@ -20,6 +20,8 @@ function buildApp(options: {
   const accounts: AccountService = {
     invite: unused,
     completeSetup: unused,
+    requestPasswordReset: async () => {},
+    completePasswordReset: unused,
     listUsers: async (actorId) => {
       calls.push(["listUsers", actorId]);
       return options.list ?? { ok: true, users: [] };

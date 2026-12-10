@@ -3,7 +3,7 @@
 // Last updated: 2026-11-28
 // P5: MVP 
 // Purpose: entry point to connect the real database repository to the Fastify app
-// also creates the mail and account services for invites and setup
+// also creates the mail and account services for invites, setup, and password resets
 
 import { config } from "./config/index.js";
 import { createDb } from "./db/index.js";
@@ -29,6 +29,7 @@ import { createReportService } from "./services/ReportService.js";
 import { reportRoutes } from "./http/routes/reportRoutes.js";
 
 const SETUP_LINK_MINUTES = 60 * 24;
+const RESET_LINK_MINUTES = 60;
 
 const db = createDb(config.db);
 
@@ -37,6 +38,7 @@ const users = createUserRepository(db);
 const accounts = createAccountService(users, mail, {
   appUrl: config.appUrl,
   setupLinkMinutes: SETUP_LINK_MINUTES,
+  resetLinkMinutes: RESET_LINK_MINUTES,
 });
 const audit = createAuditRepository(db);
 const sessions = createSessionRepository(db);

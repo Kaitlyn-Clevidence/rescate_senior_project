@@ -151,7 +151,7 @@ Run the database and attachments on an encrypted disk. Example: Windows device e
 
 ## Logging in
 
-Every route except login and account setup needs a logged-in user.
+Every route except login, account setup, and password-reset needs a logged-in user.
 
 1. Make sure every migration has run (setup step 4), including `0010_sessions.sql` (sessions) and `0006_age_glucose_audit.sql` (audit log).
 2. Create the first admin. From `apps/api`, with your own email:
@@ -162,6 +162,7 @@ Every route except login and account setup needs a logged-in user.
 3. In development the email goes to Mailpit: open **http://localhost:8025** and click the link. Choose a password of at least 12 characters.
 4. Log in with that email and password. Sessions end after 2 hours idle or 12 hours in total.
 5. Once logged in, an admin invites everyone else at `/invite`.
+6. Users who forget their password can select **Forgot Password?** on the login page, request a reset email, and choose a new password from its single-use link. Reset links expire after 60 minutes.
 
 What each role can do:
 

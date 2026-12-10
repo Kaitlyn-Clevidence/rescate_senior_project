@@ -64,6 +64,7 @@ export interface UserRepository {
         now: Date
     ): Promise<number | undefined>;
     completeSetup(userId: number, details: SetupDetails, now: Date): Promise<void>;
+    completePasswordReset(userId: number, passwordHash: string, now: Date): Promise<void>;
 
     // --- staff lookups ---
     findById(userId: number): Promise<StaffMember | undefined>;
@@ -166,6 +167,22 @@ export function createUserRepository(db: Kysely<Database>): UserRepository {
                 })
                 .where("user_id", "=", userId)
                 .execute();
+        },
+
+        completePasswordReset: async (userId, passwordHash, now) => {
+            await db.transaction().execute(async (trx) => {
+                await trx
+                    .updateTable("users")
+                    .set({
+                        password_hash: passwordHash,
+                        password_set_at: now,
+                        failed_login_attempts: 0,
+                        locked_until: null,
+                    })
+                    .where("user_id", "=", userId)
+                    .execute();
+                await trx.deleteFrom("sessions").where("user_id", "=", userId).execute();
+            });
         },
 
         findById: async (userId) => {

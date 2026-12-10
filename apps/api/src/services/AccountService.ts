@@ -1,15 +1,13 @@
-// Author(s): Isabel Sullivan, Sophia Koshy
+// Author(s): Isabel Sullivan, Aidan Madonna, Sophia Koshy
 // Start date: 2026-11-14
-// Last updated: 2026-12-02
+// Last updated: 2026-12-8
 // P5: MVP
-// Purpose: account setup by admin invite (issue #12, FR3, FR4); creates
-// invited users, sends single-use setup links, and finishes setup by
-// checking the link and saving the hashed password
+// Purpose: invite account setup and email-based password resets with
+// single-use links and hashed passwords
 // added admin settings to list users, change roles, and terminate accounts (issue #13, FR5, FR6, FR7)
 
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-//import type { Language, Role, UserRepository } from "../repositories/UserRepository.js";
 import type { MailService } from "./MailService.js";
 import type { Language, Role, User, UserRepository } from "../repositories/UserRepository.js";
 
@@ -23,6 +21,7 @@ export const ASSIGNABLE_ROLES = ["trainee", "provider", "admin", "board"] as con
 export interface AccountOptions {
     appUrl: string; 
     setupLinkMinutes: number; 
+    resetLinkMinutes: number;
     now?: () => Date; 
 }
 
@@ -62,6 +61,13 @@ export type AdminError = "forbidden" | "not_found" | "cannot_modify_self";
 export type ListUsersResult = | { ok: true; users: AdminUser[] } | { ok: false; error: "forbidden" };
 export type AdminActionResult = | { ok: true } | { ok: false; error: AdminError };
 
+export interface CompletePasswordResetRequest {
+    token: string;
+    password: string;
+}
+
+export type PasswordResetResult = | { ok: true } | { ok: false; error: "weak_password" | "invalid_or_expired_link" };
+
 export interface AccountService {
     invite(invitedBy: number | null, request: InviteRequest): Promise<InviteResult>;
     completeSetup(request: SetupRequest): Promise<SetupResult>;
@@ -71,6 +77,8 @@ export interface AccountService {
     changeRole(actorId: number, userId: number, role: Role): Promise<AdminActionResult>;
     // Accounts are never deleted. Removing one marks it terminated 
     removeUser(actorId: number, userId: number): Promise<AdminActionResult>;
+    requestPasswordReset(email: string): Promise<void>;
+    completePasswordReset(request: CompletePasswordResetRequest): Promise<PasswordResetResult>;
 }
 
 export function hashToken(token: string): string {
@@ -123,6 +131,15 @@ export function createAccountService(
         if ((await users.findById(userId)) === undefined) return "not_found";
         return undefined;
     }
+    async function sendPasswordResetLink(userId: number, email: string, language: Language) {
+        const token = randomBytes(32).toString("base64url");
+        const expiresAt = new Date(now().getTime() + options.resetLinkMinutes * 60_000);
+        await users.saveToken(userId, hashToken(token), "reset", expiresAt);
+
+        const link = `${options.appUrl}/reset-password?token=${token}`;
+        await mail.sendReset(email, link, language, options.resetLinkMinutes);
+    }
+
     return {
         async invite(invitedBy, request) {
             const email = request.email.trim().toLowerCase();
@@ -172,6 +189,28 @@ export function createAccountService(
             const error = await checkTarget(actorId, userId);
             if (error) return { ok: false, error };
             await users.setActive(userId, false);
+            return { ok: true };
+        },
+
+        async requestPasswordReset(email) {
+            const user = await users.findByEmail(email.trim().toLowerCase());
+            if (!user || user.is_active !== 1 || user.password_set_at === null) return;
+
+            await sendPasswordResetLink(user.user_id, user.email, user.language_preferred);
+        },
+
+        async completePasswordReset(request) {
+            const bytes = Buffer.byteLength(request.password, "utf8");
+            if (request.password.length < MIN_PASSWORD_LENGTH || bytes > MAX_PASSWORD_BYTES) {
+                return { ok: false, error: "weak_password" };
+            }
+
+            const userId = await users.consumeToken(hashToken(request.token), "reset", now());
+            if (userId === undefined) {
+                return { ok: false, error: "invalid_or_expired_link" };
+            }
+            const passwordHash = await bcrypt.hash(request.password, BCRYPT_COST);
+            await users.completePasswordReset(userId, passwordHash, now());
             return { ok: true };
         },
     }

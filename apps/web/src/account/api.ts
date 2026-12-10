@@ -2,9 +2,7 @@
 // Start date: 2026-11-30
 // Last updated: 2026-11-30
 // P5: MVP
-// Purpose: the setup page's connection to the API (issue #12, FR3, FR4).
-// Sends the setup form to POST /api/auth/setup, and invites to POST /api/users/invite
-// and turns the answer into ok, or an error code that copy.ts has a message for
+// Purpose: account pages' connection to invite, setup, and password reset API routes
 
 export interface SetupForm {
     token: string
@@ -24,6 +22,54 @@ export type SetupError = 'invalid_or_expired_link' | 'weak_password' | 'network_
 export type SetupResult = {ok: true} | {ok: false; error: SetupError}
 export type InviteError = 'email_taken' | 'invalid_email' | 'not_logged_in' | 'not_allowed' | 'network_error' | 'unknown'
 export type InviteResult = {ok: true; resent: boolean} | {ok: false; error: InviteError}
+export type PasswordResetRequestError = 'network_error' | 'rate_limited' | 'unknown'
+export type PasswordResetError = 'invalid_or_expired_link' | 'weak_password' | 'network_error' | 'rate_limited' | 'unknown'
+export type PasswordResetRequestResult = {ok: true} | {ok: false; error: PasswordResetRequestError}
+export type PasswordResetResult = {ok: true} | {ok: false; error: PasswordResetError}
+
+export async function requestPasswordReset(email: string): Promise<PasswordResetRequestResult> {
+    let response: Response
+    try {
+        response = await fetch('/api/auth/password-reset/request', {
+            method: 'POST',
+            headers: {'content-type': 'application/json'},
+            body: JSON.stringify({email: email.trim()}),
+        })
+    } catch {
+        return {ok: false, error: 'network_error'}
+    }
+
+    if (response.ok) return {ok: true}
+    if (response.status === 429) return {ok: false, error: 'rate_limited'}
+    return {ok: false, error: 'unknown'}
+}
+
+export async function completePasswordReset(token: string, password: string): Promise<PasswordResetResult> {
+    let response: Response
+    try {
+        response = await fetch('/api/auth/password-reset/complete', {
+            method: 'POST',
+            headers: {'content-type': 'application/json'},
+            body: JSON.stringify({token, password}),
+        })
+    } catch {
+        return {ok: false, error: 'network_error'}
+    }
+
+    if (response.ok) return {ok: true}
+    if (response.status === 429) return {ok: false, error: 'rate_limited'}
+
+    let code: unknown
+    try {
+        code = ((await response.json()) as {error?: unknown}).error
+    } catch {
+        return {ok: false, error: 'unknown'}
+    }
+    if (code === 'invalid_or_expired_link' || code === 'weak_password') {
+        return {ok: false, error: code}
+    }
+    return {ok: false, error: 'unknown'}
+}
 
 export async function completeSetup(form: SetupForm): Promise<SetupResult> {
     let response: Response
