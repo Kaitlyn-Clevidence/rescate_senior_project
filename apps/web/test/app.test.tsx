@@ -378,4 +378,35 @@ describe('browsing the list of charts', () => {
       window.history.pushState(null, '', '/')
     }
   })
+
+  it('shows the nav bar on the user settings page, in the language picked', async () => {
+    window.history.pushState(null, '', '/settings')
+    mockRoutes({
+      '/api/account/settings': () => json({ settings: { email: 'nina@x.org', name: 'Nina', role: 'provider', language: 'en' } }),
+    })
+    const providerSession: Session = { ...adminSession, permissions: ['chart.view', 'settings.view'] }
+    try {
+      const { rerender } = render(<AppContent session={providerSession} language="en" onLanguageChange={() => {}} theme="system" onThemeChange={() => {}} onLogout={() => {}} />)
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'My settings' })).toBeInTheDocument()
+      expect(await screen.findByText('nina@x.org')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Open navigation menu' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Open account menu' })).toBeInTheDocument()
+
+      rerender(<AppContent session={providerSession} language="es" onLanguageChange={() => {}} theme="system" onThemeChange={() => {}} onLogout={() => {}} />)
+      expect(await screen.findByRole('heading', { level: 1, name: 'Mis Ajustes' })).toBeInTheDocument()
+    } finally {
+      window.history.pushState(null, '', '/')
+    }
+  })
+
+  it('does not open user settings for someone without the settings permission', async () => {
+    window.history.pushState(null, '', '/settings')
+    try {
+      render(<AppContent session={{ ...adminSession, permissions: [] }} language="en" onLanguageChange={() => {}} theme="system" onThemeChange={() => {}} onLogout={() => {}} />)
+      expect(await screen.findByText('No Access')).toBeInTheDocument()
+    } finally {
+      window.history.pushState(null, '', '/')
+    }
+  })
 })

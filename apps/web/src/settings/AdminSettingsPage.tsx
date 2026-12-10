@@ -50,7 +50,15 @@ const STATUS_COLOR: Record<UserStatus, "success" | "warning" | "default"> = {
   terminated: "default",
 };
 
-type Notice = { severity: "success" | "error"; message: string };
+type Notice =
+  | { severity: "error"; error: unknown }
+  | { severity: "success"; kind: "roleChanged"; who: string; role: Role }
+  | { severity: "success"; kind: "removed"; who: string };
+
+function noticeText(notice: Notice, t: Copy): string {
+  if (notice.severity === "error") return messageFor(notice.error, t);
+  return notice.kind === "roleChanged" ? t.notices.roleChanged(notice.who, t.roles[notice.role]) : t.notices.removed(notice.who);
+}
 
 function messageFor(error: unknown, t: Copy): string {
   if (error instanceof ApiError) {
@@ -123,7 +131,7 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
   }
 
   function fail(error: unknown) {
-    setNotice({ severity: "error", message: messageFor(error, t) });
+    setNotice({ severity: "error", error });
     if (error instanceof ApiError && error.code === "not_found") setReloadKey((k) => k + 1);
   }
 
@@ -133,7 +141,7 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
     try {
       await changeRole(user.user_id, role);
       setUsers((list) => list.map((u) => (u.user_id === user.user_id ? { ...u, role } : u)));
-      setNotice({ severity: "success", message: t.notices.roleChanged(user.name ?? user.email, t.roles[role]) });
+      setNotice({ severity: "success", kind: "roleChanged", who: user.name ?? user.email, role });
     } catch (error) {
       fail(error);
     } finally {
@@ -149,7 +157,7 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
     try {
       await removeUser(user.user_id);
       setUsers((list) => list.map((u) => (u.user_id === user.user_id ? { ...u, status: "terminated" } : u)));
-      setNotice({ severity: "success", message: t.notices.removed(user.name ?? user.email) });
+      setNotice({ severity: "success", kind: "removed", who: user.name ?? user.email });
     } catch (error) {
       fail(error);
     } finally {
@@ -326,7 +334,7 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
       {notice && (
         <Snackbar open autoHideDuration={6000} onClose={() => setNotice(null)}>
           <Alert severity={notice.severity} onClose={() => setNotice(null)}>
-            {notice.message}
+            {noticeText(notice, t)}
           </Alert>
         </Snackbar>
       )}

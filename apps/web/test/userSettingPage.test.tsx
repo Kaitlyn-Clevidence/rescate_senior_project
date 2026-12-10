@@ -104,4 +104,29 @@ describe("UserSettingsPage", () => {
 
     expect(await screen.findByText("Please sign in to continue.")).toBeInTheDocument();
   });
+
+  it("shows an error that is already on screen in the language picked afterwards", async () => {
+    mockedGet.mockRejectedValue(new ApiError("network", "Network error"));
+    render(<UserSettingsPage language="en" />);
+    expect(await screen.findByText(/Could not reach the server/)).toBeInTheDocument();
+
+    cleanup();
+    render(<UserSettingsPage language="es" />);
+    expect(await screen.findByText(/No se pudo conectar con el servidor/)).toBeInTheDocument();
+  });
+
+  it("follows the language and theme the app passes in, and reports changes back", async () => {
+    const onLanguageChange = vi.fn();
+    const onThemeChange = vi.fn();
+    render(<UserSettingsPage language="es" onLanguageChange={onLanguageChange} theme="light" onThemeChange={onThemeChange} />);
+
+    expect(await screen.findByRole("heading", { name: "Mis Ajustes" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Oscuro" }));
+    expect(onThemeChange).toHaveBeenCalledWith("dark");
+
+    await userEvent.click(screen.getByRole("combobox", { name: "Idioma" }));
+    await userEvent.click(await screen.findByRole("option", { name: "English" }));
+    expect(onLanguageChange).toHaveBeenCalledWith("en");
+    expect(setTheme).not.toHaveBeenCalled();
+  });
 });

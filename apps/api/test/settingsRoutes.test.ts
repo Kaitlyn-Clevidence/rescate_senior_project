@@ -86,7 +86,7 @@ describe("AccountService.getSettings", () => {
   });
 });
 
-describe("GET /api/account/settings", () => {
+describe("GET /account/settings", () => {
   const apps: { close: () => Promise<unknown> }[] = [];
   afterEach(async () => {
     await Promise.all(apps.splice(0).map((a) => a.close()));
@@ -100,7 +100,7 @@ describe("GET /api/account/settings", () => {
   }
 
   it("returns the logged-in user's settings", async () => {
-    const res = await buildApp(2).inject({ method: "GET", url: "/api/account/settings" });
+    const res = await buildApp(2).inject({ method: "GET", url: "/account/settings" });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
@@ -109,19 +109,19 @@ describe("GET /api/account/settings", () => {
   });
 
   it("answers 401 when nobody is logged in", async () => {
-    const res = await buildApp(undefined).inject({ method: "GET", url: "/api/account/settings" });
+    const res = await buildApp(undefined).inject({ method: "GET", url: "/account/settings" });
 
     expect(res.statusCode).toBe(401);
     expect(res.json().error).toBe("unauthorized");
   });
 
   it("answers 404 when the account no longer exists or is terminated", async () => {
-    expect((await buildApp(99).inject({ method: "GET", url: "/api/account/settings" })).statusCode).toBe(404);
-    expect((await buildApp(4).inject({ method: "GET", url: "/api/account/settings" })).statusCode).toBe(404);
+    expect((await buildApp(99).inject({ method: "GET", url: "/account/settings" })).statusCode).toBe(404);
+    expect((await buildApp(4).inject({ method: "GET", url: "/account/settings" })).statusCode).toBe(404);
   });
 
   it("ignores a user id in the query: a person can only read their own account", async () => {
-    const res = await buildApp(2).inject({ method: "GET", url: "/api/account/settings?userId=5" });
+    const res = await buildApp(2).inject({ method: "GET", url: "/account/settings?userId=5" });
 
     expect(res.json().settings.email).toBe("nina@x.org");
   });

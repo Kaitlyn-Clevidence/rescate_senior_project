@@ -34,7 +34,8 @@ export function stepForIssue(issue: Issue): StepId {
 }
 
 export function issueText(issue: Issue, language: Language): string {
-  return copy[language].issues[issue.code] ?? issue.message
+  const issues = copy[language].issues
+  return issues[issue.code] ?? issues.invalid
 }
 
 export function messagesByPath(issues: Issue[], language: Language): Record<string, string> {

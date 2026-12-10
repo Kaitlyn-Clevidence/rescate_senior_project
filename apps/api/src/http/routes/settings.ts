@@ -19,13 +19,13 @@ export interface AccountSettingsRouteDeps {
 }
 
 /**
- *   GET /api/account/settings   the logged-in user's own email, name, role and language
+ *   GET /account/settings   (the browser reaches it as /api/account/settings; the Vite proxy strips /api) the logged-in user's own email, name, role and language
  *
  * There is no :userId in the URL on purpose. A person can only ever read their own account.
  * Error bodies look like { error: "<code>", message: "..." }.
  */
 export function registerAccountSettingsRoutes(app: FastifyInstance, deps: AccountSettingsRouteDeps) {
-  app.get("/api/account/settings", { config: { permission: "settings.view" } }, async (request, reply) => {
+  app.get("/account/settings", { config: { permission: "settings.view" } }, async (request, reply) => {
     const userId = await deps.getActorId(request);
     if (userId === undefined) {
       return reply.code(401).send({ error: "unauthorized", message: "Please sign in." });

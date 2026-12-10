@@ -34,9 +34,10 @@ const InvitePage = lazy(() =>
 const DashboardPage = lazy(() => import('./insights/DashboardPage'))
 const AuditPage = lazy(() => import('./audit/AuditPage'))
 const AdminSettingsPage = lazy(() => import('./settings/AdminSettingsPage'))
+const UserSettingsPage = lazy(() => import('./settings/UserSettingsPage'))
 
 type Language = 'en' | 'es'
-type View = 'lookup' | 'chart' | 'invite' | 'insights' | 'audit' | 'settings' | 'none'
+type View = 'lookup' | 'chart' | 'invite' | 'insights' | 'audit' | 'settings' | 'userSettings' | 'none'
 
 const copy = {
   en: {
@@ -78,6 +79,9 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
     if (window.location.pathname === '/admin/settings') {
       return session.permissions.includes('user.manage') ? 'settings' : 'none'
     }
+    if (window.location.pathname === '/settings') {
+      return session.permissions.includes('settings.view') ? 'userSettings' : 'none'
+    }
     const requestedView = new URLSearchParams(window.location.search).get('view')
     if (requestedView === 'chart' && session.permissions.includes('chart.create')) return 'chart'
     if (requestedView === 'lookup' && session.permissions.includes('chart.view')) return 'lookup'
@@ -93,6 +97,7 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
     : view === 'insights' ? insightsCopy[language].title
     : view === 'audit' ? auditCopy[language].title
     : view === 'settings' ? settingsCopy[language].title
+    : view === 'userSettings' ? settingsCopy[language].userSettings.title
     : view === 'chart' ? text.newChart : view === 'none' ? 'Rescate de San Carlos' : text.charts
 
   useEffect(() => {
@@ -169,6 +174,23 @@ export function AppContent({ session, language, onLanguageChange, theme, onTheme
             }
           >
             <AdminSettingsPage
+              language={language}
+              onLanguageChange={onLanguageChange}
+              theme={theme}
+              onThemeChange={onThemeChange}
+            />
+          </Suspense>
+        )}
+
+        {view === 'userSettings' && (
+          <Suspense
+            fallback={
+              <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '10rem' }}>
+                <CircularProgress aria-label={text.loading} />
+              </Box>
+            }
+          >
+            <UserSettingsPage
               language={language}
               onLanguageChange={onLanguageChange}
               theme={theme}

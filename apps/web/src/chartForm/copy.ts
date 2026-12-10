@@ -1,6 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
-// Updated: 12-06-2026
+// Updated: 12-10-2026
 // P5: MVP
 // Purpose: the text of the chart form screens, in English and Spanish
 
@@ -380,6 +380,10 @@ export const copy: Record<Language, Copy> = {
       not_allowed_for_call_type: 'This nature of call is only for clinic charts.',
       unknown_call_type: 'Pick clinic or ambulance.',
       invalid: 'This value is not valid.',
+      too_many: 'There are too many of these.',
+      empty_file: 'That file is empty.',
+      file_too_large: 'That file is over 10 MB.',
+      unsupported_file_type: 'Only JPEG, PNG, HEIC or PDF files can be attached.',
     },
   },
 
@@ -570,6 +574,10 @@ export const copy: Record<Language, Copy> = {
       not_allowed_for_call_type: 'Esta naturaleza de la llamada es solo para expedientes de clínica.',
       unknown_call_type: 'Elija clínica o ambulancia.',
       invalid: 'Este valor no es válido.',
+      too_many: 'Hay demasiados de estos.',
+      empty_file: 'Ese archivo está vacío.',
+      file_too_large: 'Ese archivo pesa más de 10 MB.',
+      unsupported_file_type: 'Solo se pueden adjuntar archivos JPEG, PNG, HEIC o PDF.',
     },
   },
 }

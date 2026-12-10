@@ -26,7 +26,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
-import { useThemePreference } from "../theme/useThemePreference";
+import { useThemePreference, type ThemePreference } from "../theme/useThemePreference";
 import { ApiError, getMySettings, type UserSettings } from "./api";
 import { copy, DEFAULT_LANGUAGE, LANGUAGES, type Copy, type Language } from "./copy";
 
@@ -44,10 +44,20 @@ function messageFor(error: unknown, t: Copy): string {
   return t.errors.generic;
 }
 
-export default function UserSettingsPage() {
-  const { theme, setTheme } = useThemePreference();
+interface UserSettingsPageProps {
+  language?: Language;
+  onLanguageChange?: (language: Language) => void;
+  theme?: ThemePreference;
+  onThemeChange?: (theme: ThemePreference) => void;
+}
+
+export default function UserSettingsPage(props: UserSettingsPageProps = {}) {
+  const ownTheme = useThemePreference();
+  const theme = props.theme ?? ownTheme.theme;
+  const setTheme = props.onThemeChange ?? ownTheme.setTheme;
   // null until the person picks one; then the page starts in their saved language
   const [chosenLanguage, setChosenLanguage] = useState<Language | null>(null);
+  const setLanguage = props.onLanguageChange ?? setChosenLanguage;
   const [reloadKey, setReloadKey] = useState(0);
   const [loaded, setLoaded] = useState<{ key: number; settings: UserSettings | null; error: unknown } | null>(null);
 
@@ -56,7 +66,7 @@ export default function UserSettingsPage() {
   const loadError = current?.error ?? null;
   const loading = current === null;
 
-  const language: Language = chosenLanguage ?? settings?.language ?? DEFAULT_LANGUAGE;
+  const language: Language = props.language ?? chosenLanguage ?? settings?.language ?? DEFAULT_LANGUAGE;
   const t = copy[language];
 
   useEffect(() => {
@@ -120,7 +130,7 @@ export default function UserSettingsPage() {
                 size="small"
                 label={t.language.label}
                 value={language}
-                onChange={(e) => setChosenLanguage(e.target.value as Language)}
+                onChange={(e) => setLanguage(e.target.value as Language)}
                 sx={{ minWidth: 140 }}
               >
                 {LANGUAGES.map((l) => (

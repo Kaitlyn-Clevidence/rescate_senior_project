@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { buildSubmission, cleanObject, emptyDraft, includedSections, localDateTimeValue } from '../src/chartForm/chartState'
 import { DRAFT_KEY, DRAFT_TTL, clearDraft, dropDraftOfOtherUser, loadDraft, saveDraft } from '../src/chartForm/draft'
 import { issueText, issuesForStep, messagesByPath, stepForIssue } from '../src/chartForm/issues'
+import { copy } from '../src/chartForm/copy'
 import type { FormDefinition } from '../src/chartForm/types'
 
 const definition: FormDefinition = {
@@ -136,7 +137,10 @@ describe('issues', () => {
   it('translates by code, falling back to the server message', () => {
     expect(issueText({ field: 'a', code: 'required', message: 'raw' }, 'en')).not.toBe('raw')
     expect(issueText({ field: 'a', code: 'required', message: 'raw' }, 'es')).not.toBe(issueText({ field: 'a', code: 'required', message: 'raw' }, 'en'))
-    expect(issueText({ field: 'a', code: 'brand_new', message: 'raw' }, 'en')).toBe('raw')
+    // a code nobody translated yet still shows in the chosen language, never the server's English
+    expect(issueText({ field: 'a', code: 'brand_new', message: 'raw' }, 'en')).toBe(issueText({ field: 'a', code: 'invalid', message: '' }, 'en'))
+    expect(issueText({ field: 'a', code: 'brand_new', message: 'raw' }, 'es')).toBe(issueText({ field: 'a', code: 'invalid', message: '' }, 'es'))
+    expect(issueText({ field: 'a', code: 'brand_new', message: 'raw' }, 'es')).not.toBe('raw')
   })
 
   it('keeps the first message per path and filters by step', () => {
@@ -206,5 +210,15 @@ describe('draft storage', () => {
     saveDraft(emptyDraft())
     clearDraft()
     expect(loadDraft()).toBeNull()
+  })
+})
+
+describe('issue translations', () => {
+  it('has Spanish text for every code the English copy has, and for the file codes the server sends', () => {
+    expect(Object.keys(copy.es.issues).sort()).toEqual(Object.keys(copy.en.issues).sort())
+    for (const code of ['too_many', 'empty_file', 'file_too_large', 'unsupported_file_type']) {
+      expect(copy.en.issues[code]).toBeTruthy()
+      expect(copy.es.issues[code]).toBeTruthy()
+    }
   })
 })
