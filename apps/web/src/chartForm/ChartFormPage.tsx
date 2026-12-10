@@ -1,6 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 11-28-2026
-// Updated: 12-06-2026
+// Updated: 12-10-2026
 // P5: MVP
 // Purpose: the "New chart" page. It loads what the API says the form is, asks
 // the API which parts a chart needs for the chosen nature of call, walks the
@@ -64,7 +64,7 @@ export function ChartFormPage({ language, role, userId, title, canSearchPatients
   const [fetchedDefinition, setDefinition] = useState<FormDefinition | null>(null)
   const [step, setStep] = useState<StepId>('type')
   const [issues, setIssues] = useState<Issue[]>([])
-  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [submitError, setSubmitError] = useState<'network' | 'forbidden' | 'signedOut' | 'server' | 'generic' | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<SubmitResult | null>(null)
   const [files, setFiles] = useState<File[]>([]) // photos/PDFs for the chart; kept in memory only
@@ -190,14 +190,14 @@ export function ChartFormPage({ language, role, userId, title, canSearchPatients
         go('review')
       } else if (e instanceof ApiError) {
         setSubmitError(
-          e.status === 0 ? text.errors.network
-            : e.status === 403 ? text.errors.forbidden
-              : e.status === 401 ? text.errors.signedOut
-                : e.status >= 500 ? text.errors.server
-                  : text.errors.generic,
+          e.status === 0 ? 'network'
+            : e.status === 403 ? 'forbidden'
+              : e.status === 401 ? 'signedOut'
+                : e.status >= 500 ? 'server'
+                  : 'generic',
         )
       } else {
-        setSubmitError(text.errors.generic)
+        setSubmitError('generic')
       }
     } finally {
       setSubmitting(false)
@@ -572,7 +572,7 @@ export function ChartFormPage({ language, role, userId, title, canSearchPatients
           </ul>
         </Alert>
       )}
-      {submitError && <Alert severity="error">{submitError}</Alert>}
+      {submitError && <Alert severity="error">{text.errors[submitError]}</Alert>}
       {role === 'trainee' && <Alert severity="info">{text.review.practiceNote}</Alert>}
       {role === 'board' && <Alert severity="warning">{text.review.boardNote}</Alert>}
       <dl style={{ margin: 0 }}>

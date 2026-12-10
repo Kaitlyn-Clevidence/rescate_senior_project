@@ -50,7 +50,25 @@ const STATUS_COLOR: Record<UserStatus, "success" | "warning" | "default"> = {
   terminated: "default",
 };
 
-type Notice = { severity: "success" | "error"; message: string };
+type Notice =
+  | { severity: "error"; error: unknown }
+  | { severity: "success"; kind: "roleChanged"; who: string; role: Role }
+  | { severity: "success"; kind: "removed"; who: string }
+  | { severity: "success"; kind: "resetRequested"; who: string }
+  | { severity: "error"; resetError: string };
+
+function noticeText(notice: Notice, t: Copy): string {
+  if (notice.severity === "error") {
+    if ("resetError" in notice) {
+      return notice.resetError === "network_error" ? t.errors.network
+        : notice.resetError === "rate_limited" ? t.errors.rateLimited : t.errors.generic;
+    }
+    return messageFor(notice.error, t);
+  }
+  if (notice.kind === "roleChanged") return t.notices.roleChanged(notice.who, t.roles[notice.role]);
+  if (notice.kind === "resetRequested") return t.notices.resetRequested(notice.who);
+  return t.notices.removed(notice.who);
+}
 
 function messageFor(error: unknown, t: Copy): string {
   if (error instanceof ApiError) {
@@ -123,7 +141,7 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
   }
 
   function fail(error: unknown) {
-    setNotice({ severity: "error", message: messageFor(error, t) });
+    setNotice({ severity: "error", error });
     if (error instanceof ApiError && error.code === "not_found") setReloadKey((k) => k + 1);
   }
 
@@ -133,7 +151,7 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
     try {
       await changeRole(user.user_id, role);
       setUsers((list) => list.map((u) => (u.user_id === user.user_id ? { ...u, role } : u)));
-      setNotice({ severity: "success", message: t.notices.roleChanged(user.name ?? user.email, t.roles[role]) });
+      setNotice({ severity: "success", kind: "roleChanged", who: user.name ?? user.email, role });
     } catch (error) {
       fail(error);
     } finally {
@@ -149,7 +167,7 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
     try {
       await removeUser(user.user_id);
       setUsers((list) => list.map((u) => (u.user_id === user.user_id ? { ...u, status: "terminated" } : u)));
-      setNotice({ severity: "success", message: t.notices.removed(user.name ?? user.email) });
+      setNotice({ severity: "success", kind: "removed", who: user.name ?? user.email });
     } catch (error) {
       fail(error);
     } finally {
@@ -161,12 +179,9 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
     markBusy(user.user_id, true);
     const result = await requestPasswordReset(user.email);
     if (result.ok) {
-      setNotice({ severity: "success", message: t.notices.resetRequested(user.email) });
+      setNotice({ severity: "success", kind: "resetRequested", who: user.email });
     } else {
-      const message = result.error === "network_error"
-        ? t.errors.network
-        : result.error === "rate_limited" ? t.errors.rateLimited : t.errors.generic;
-      setNotice({ severity: "error", message });
+      setNotice({ severity: "error", resetError: result.error });
     }
     markBusy(user.user_id, false);
   }
@@ -340,7 +355,7 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
       {notice && (
         <Snackbar open autoHideDuration={6000} onClose={() => setNotice(null)}>
           <Alert severity={notice.severity} onClose={() => setNotice(null)}>
-            {notice.message}
+            {noticeText(notice, t)}
           </Alert>
         </Snackbar>
       )}

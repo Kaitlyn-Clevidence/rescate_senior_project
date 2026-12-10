@@ -77,6 +77,7 @@ function makeApp() {
         listUsers: async () => ({ ok: false, error: "forbidden" } as const),
         changeRole: async () => ({ ok: false, error: "forbidden" } as const),
         removeUser: async () => ({ ok: false, error: "forbidden" } as const),
+        getSettings: async () => ({ ok: false, error: "not_found" } as const),
         invite: async (by) => { invitedBy.push(by); return { ok: true, userId: 9, resent: false }; },
         completeSetup: async () => ({ ok: true }),
         requestPasswordReset: async () => {},

@@ -21,6 +21,7 @@ export type Permission =
   | "audit.view"
   | "user.invite"
   | "user.manage"
+  | "settings.view"
   | "settings.manage";
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
@@ -35,10 +36,11 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "user.invite",
     "user.manage",
     "settings.manage",
+    "settings.view"
   ],
-  provider: ["chart.create", "chart.view", "chart.append", "insights.view", "lookup.view", "patient.search"],
-  board: ["insights.view", "lookup.view"],
-  trainee: ["chart.create", "lookup.view", "patient.search"],
+  provider: ["chart.create", "chart.view", "chart.append", "insights.view", "lookup.view", "patient.search", "settings.view"],
+  board: ["insights.view", "lookup.view", "settings.view"],
+  trainee: ["chart.create", "lookup.view", "patient.search", "settings.view"],
 };
 
 export function can(role: Role, permission: Permission): boolean {

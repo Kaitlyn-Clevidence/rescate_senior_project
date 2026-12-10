@@ -18,6 +18,21 @@ export interface AdminUser {
   status: UserStatus;
 }
 
+export interface UserSettings { 
+  email: string; 
+  name: string | null; 
+  role: Role; 
+  language: "en" | "es" 
+}
+
+export const ACCOUNT_BASE = "/api/account";
+
+// change the request signature and its fetch line:
+export async function getMySettings(signal?: AbortSignal): Promise<UserSettings> {
+  const body = (await request("/settings", { signal }, ACCOUNT_BASE)) as { settings: UserSettings };
+  return body.settings;
+}
+
 export type ApiErrorCode =
   | "unauthorized" // not logged in 
   | "forbidden" // logged in but not an admin 
@@ -47,10 +62,10 @@ function authHeaders(): Record<string, string> {
   return demoUser ? { "X-Demo-User": demoUser } : {};
 }
 
-async function request(path: string, init: RequestInit = {}): Promise<unknown> {
+async function request(path: string, init: RequestInit = {}, base = API_BASE): Promise<unknown> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    response = await fetch(`${base}${path}`, {
       ...init,
       credentials: "same-origin",
       headers: {

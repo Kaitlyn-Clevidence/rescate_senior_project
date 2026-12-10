@@ -263,7 +263,8 @@ describe('when someone is already signed in', () => {
     expect(await screen.findByRole('button', { name: 'Open account menu' })).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Open navigation menu' }))
     expect(screen.getByRole('link', { name: 'Invite people' })).toHaveAttribute('href', '/invite')
-    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
+    //expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
 
     await u.click(screen.getByRole('button', { name: 'View Charts' }))
     expect(window.location.pathname).toBe('/')

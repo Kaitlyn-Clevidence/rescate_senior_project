@@ -1,5 +1,6 @@
 // Author(s): Kaitlyn Clevidence
 // Started: 12-06-2026
+// Updated: 12-10-2026
 // P5: MVP
 // Purpose: the "Notes & attachments" step of the new-chart form. Notes and files
 // are only collected here; they are saved right after the chart is, using the
@@ -25,7 +26,7 @@ const ACCEPT = 'image/jpeg, image/png, image/heic, application/pdf'
 export function ChartExtras({ notes, files, onNotes, onFiles, language, practice }: Props) {
   const text = copy[language].withChart
   const [draft, setDraft] = useState('')
-  const [fileError, setFileError] = useState<string | null>(null)
+  const [fileError, setFileError] = useState<'fileTooLarge' | 'unsupportedType' | null>(null)
 
   const addNote = () => {
     if (draft.trim() === '') return
@@ -37,8 +38,8 @@ export function ChartExtras({ notes, files, onNotes, onFiles, language, practice
     setFileError(null)
     const ok: File[] = []
     for (const file of Array.from(picked ?? [])) {
-      if (file.size > MAX_ATTACHMENT_BYTES) setFileError(text.fileTooLarge)
-      else if (!saveExtras.isAllowedType(file)) setFileError(text.unsupportedType)
+      if (file.size > MAX_ATTACHMENT_BYTES) setFileError('fileTooLarge')
+      else if (!saveExtras.isAllowedType(file)) setFileError('unsupportedType')
       else ok.push(file)
     }
     if (ok.length > 0) onFiles([...files, ...ok])
@@ -89,7 +90,7 @@ export function ChartExtras({ notes, files, onNotes, onFiles, language, practice
             ))}
           </List>
         )}
-        {fileError && <Alert severity="error">{fileError}</Alert>}
+        {fileError && <Alert severity="error">{text[fileError]}</Alert>}
         <Button component="label" variant="outlined" sx={{ alignSelf: 'flex-start' }}>
           {text.chooseFile}
           <input type="file" hidden multiple accept={ACCEPT} onChange={(e) => { pickFiles(e.target.files); e.target.value = '' }} />

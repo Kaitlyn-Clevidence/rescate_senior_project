@@ -19,6 +19,7 @@ export type Permission =
   | 'user.invite'
   | 'user.manage'
   | 'settings.manage'
+  | 'settings.view'
 
 export interface AuthUser {
   user_id: number

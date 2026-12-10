@@ -96,8 +96,9 @@ describe('navigation menus', () => {
 
     const navigation = screen.getByRole('navigation', { name: 'Open navigation menu' })
     expect(navigation).toHaveAttribute('data-state', 'open')
-    expect(within(navigation).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
+    //expect(within(navigation).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
     expect(within(navigation).getByRole('button', { name: 'New Chart' })).toBeEnabled()
+    expect(within(navigation).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
     expect(within(navigation).getByRole('button', { name: 'Insights' })).toBeEnabled()
 
     await user.click(within(navigation).getByRole('button', { name: 'New Chart' }))
@@ -114,7 +115,7 @@ describe('navigation menus', () => {
 
     await user.click(screen.getByRole('button', { name: 'Open account menu' }))
     expect(screen.getByText('Test Admin')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#preferences')
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
     expect(screen.getByRole('button', { name: 'Logout' })).toBeEnabled()
 
     await user.click(navigationTrigger)
@@ -373,6 +374,37 @@ describe('browsing the list of charts', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'Admin settings' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Open navigation menu' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Open account menu' })).toBeInTheDocument()
+    } finally {
+      window.history.pushState(null, '', '/')
+    }
+  })
+
+  it('shows the nav bar on the user settings page, in the language picked', async () => {
+    window.history.pushState(null, '', '/settings')
+    mockRoutes({
+      '/api/account/settings': () => json({ settings: { email: 'nina@x.org', name: 'Nina', role: 'provider', language: 'en' } }),
+    })
+    const providerSession: Session = { ...adminSession, permissions: ['chart.view', 'settings.view'] }
+    try {
+      const { rerender } = render(<AppContent session={providerSession} language="en" onLanguageChange={() => {}} theme="system" onThemeChange={() => {}} onLogout={() => {}} />)
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'My settings' })).toBeInTheDocument()
+      expect(await screen.findByText('nina@x.org')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Open navigation menu' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Open account menu' })).toBeInTheDocument()
+
+      rerender(<AppContent session={providerSession} language="es" onLanguageChange={() => {}} theme="system" onThemeChange={() => {}} onLogout={() => {}} />)
+      expect(await screen.findByRole('heading', { level: 1, name: 'Mis Ajustes' })).toBeInTheDocument()
+    } finally {
+      window.history.pushState(null, '', '/')
+    }
+  })
+
+  it('does not open user settings for someone without the settings permission', async () => {
+    window.history.pushState(null, '', '/settings')
+    try {
+      render(<AppContent session={{ ...adminSession, permissions: [] }} language="en" onLanguageChange={() => {}} theme="system" onThemeChange={() => {}} onLogout={() => {}} />)
+      expect(await screen.findByText('No Access')).toBeInTheDocument()
     } finally {
       window.history.pushState(null, '', '/')
     }

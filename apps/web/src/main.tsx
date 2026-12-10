@@ -3,7 +3,8 @@
 // Last updated: 2026-12-8
 // P5: MVP
 // Purpose: entry point for the web app;
-// renders account setup and password reset pages directly; other pages use the authenticated app shell
+// renders account setup and password reset pages directly; other pages (including /admin/settings and /settings)
+// use the authenticated app shell, nav bar included
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

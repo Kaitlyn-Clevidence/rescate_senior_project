@@ -4,7 +4,8 @@
 // P4: Prototype 
 // Purpose: builds the Fastify app and receives the repositories through kysely
 
-import Fastify from "fastify";
+import Fastify from "fastify"; 
+import type { FastifyRequest } from "fastify";
 import cors from "@fastify/cors";
 import cookie from "@fastify/cookie";
 
@@ -18,6 +19,7 @@ import type { AttachmentService } from "../services/AttachmentService.js";
 import { registerAttachmentRoutes } from "./routes/attachments.js";
 import { registerAddendumRoutes } from "./routes/addenda.js"
 import { registerAdminRoutes} from "./routes/admin.js";
+import {registerAccountSettingsRoutes} from "./routes/settings.js";
 import type { AccountService } from "../services/AccountService.js"
 import { registerAccountRoutes } from "./routes/accounts.js";
 import { config } from "../config/index.js";
@@ -203,13 +205,19 @@ export function buildApp(repositories: Repositories, services: Services = {}, fo
   if (services.attachments) {
     registerAttachmentRoutes(app, services.attachments);
   }
-  if(services.accounts){
-    registerAccountRoutes(app, services.accounts);
-        registerAdminRoutes(app, {
-      accounts: services.accounts,
-      getActorId: (request) => request.currentUser?.user_id,
-    });
-  }
+  if (services.accounts) {
+  const sessionUserId = (request: FastifyRequest) => request.currentUser?.user_id;
+
+  registerAccountRoutes(app, services.accounts);
+  registerAccountSettingsRoutes(app, {
+    accounts: services.accounts,
+    getActorId: sessionUserId,
+  });
+  registerAdminRoutes(app, {
+    accounts: services.accounts,
+    getActorId: sessionUserId,
+  });
+}
   if (services.auth) {
     registerAuthRoutes(app, services.auth, { secureCookie: config.cookieSecure });
   }

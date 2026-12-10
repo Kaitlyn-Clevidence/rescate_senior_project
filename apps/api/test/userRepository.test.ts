@@ -90,7 +90,7 @@ describe("UserRepository", () => {
 
     // Password reset is the only method that edits an account outside of setup.
     expect(Object.keys(createUserRepository(db)).sort()).toEqual([
-      "completePasswordReset", "completeSetup", "consumeToken", "create", "findByEmail", "findById", "findByIds",
+      "completePasswordReset", "completeSetup", "consumeToken", "create", "findAccountById", "findByEmail", "findById", "findByIds",
       "listActive", "listAll", "listProviders", "saveToken", "setActive", "updateRole",
     ]);
   });
