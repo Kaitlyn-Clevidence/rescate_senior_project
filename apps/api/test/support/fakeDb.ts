@@ -65,11 +65,14 @@ export function makeFailingDb(error: unknown) {
   });
 }
 
-export function makeDbReturning(rows: Record<string, unknown>[]) {
+export function makeDbReturning(rows: Record<string, unknown>[], queries: CompiledQuery[] = []) {
   return new Kysely<Database>({
     dialect: dialectWith(
       driverFor({
-        executeQuery: async <R>(): Promise<QueryResult<R>> => ({ rows: rows as R[] }),
+        executeQuery: async <R>(query: CompiledQuery): Promise<QueryResult<R>> => {
+          queries.push(query);
+          return { rows: rows as R[] };
+        },
         streamQuery: () => {
           throw new Error("streaming is not used in these tests");
         },
