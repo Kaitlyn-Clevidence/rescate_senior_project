@@ -17,6 +17,7 @@ import { createMailService, createMailTransport } from "../src/services/MailServ
 
 // Keep in step with SETUP_LINK_MINUTES in src/main.ts
 const SETUP_LINK_MINUTES = 60 * 24;
+const RESET_LINK_MINUTES = 60;
 
 const say = (text: string) => process.stdout.write(`${text}\n`);
 const complain = (text: string) => process.stderr.write(`${text}\n`);
@@ -42,6 +43,7 @@ try {
     const accounts = createAccountService(createUserRepository(db), mail, {
       appUrl: config.appUrl,
       setupLinkMinutes: SETUP_LINK_MINUTES,
+      resetLinkMinutes: RESET_LINK_MINUTES,
     });
 
     // null: nobody invited the first admin

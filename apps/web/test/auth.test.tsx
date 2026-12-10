@@ -123,15 +123,14 @@ describe('when nobody is signed in', () => {
     expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('says registration is by invitation and password reset is not available yet', async () => {
+  it('says registration is by invitation and links to password reset', async () => {
     const u = userEvent.setup()
     server({})
     render(<App />)
 
     await u.click(await screen.findByRole('button', { name: 'Register' }))
     expect(screen.getByRole('status')).toHaveTextContent(/by invitation/i)
-    await u.click(screen.getByRole('button', { name: 'Forgot Password?' }))
-    expect(screen.getByRole('status')).toHaveTextContent(/not available yet/i)
+    expect(screen.getByRole('link', { name: 'Forgot Password?' })).toHaveAttribute('href', '/forgot-password')
   })
 })
 

@@ -39,9 +39,9 @@ import {
 } from "@mui/material";
 import { useThemePreference, type ThemePreference } from "../theme/useThemePreference";
 import { ApiError, changeRole, listUsers, removeUser, ROLES, type AdminUser, type Role, type UserStatus } from "./api";
+import { requestPasswordReset } from "../account/api";
 import { copy, DEFAULT_LANGUAGE, LANGUAGES, type Copy, type Language } from "./copy";
 
-const RESET_PASSWORD_PATH = "/resetPassword";
 const INVITE_PATH = "/invite";
 
 const STATUS_COLOR: Record<UserStatus, "success" | "warning" | "default"> = {
@@ -53,11 +53,21 @@ const STATUS_COLOR: Record<UserStatus, "success" | "warning" | "default"> = {
 type Notice =
   | { severity: "error"; error: unknown }
   | { severity: "success"; kind: "roleChanged"; who: string; role: Role }
-  | { severity: "success"; kind: "removed"; who: string };
+  | { severity: "success"; kind: "removed"; who: string }
+  | { severity: "success"; kind: "resetRequested"; who: string }
+  | { severity: "error"; resetError: string };
 
 function noticeText(notice: Notice, t: Copy): string {
-  if (notice.severity === "error") return messageFor(notice.error, t);
-  return notice.kind === "roleChanged" ? t.notices.roleChanged(notice.who, t.roles[notice.role]) : t.notices.removed(notice.who);
+  if (notice.severity === "error") {
+    if ("resetError" in notice) {
+      return notice.resetError === "network_error" ? t.errors.network
+        : notice.resetError === "rate_limited" ? t.errors.rateLimited : t.errors.generic;
+    }
+    return messageFor(notice.error, t);
+  }
+  if (notice.kind === "roleChanged") return t.notices.roleChanged(notice.who, t.roles[notice.role]);
+  if (notice.kind === "resetRequested") return t.notices.resetRequested(notice.who);
+  return t.notices.removed(notice.who);
 }
 
 function messageFor(error: unknown, t: Copy): string {
@@ -163,6 +173,17 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
     } finally {
       markBusy(user.user_id, false);
     }
+  }
+
+  async function handlePasswordReset(user: AdminUser) {
+    markBusy(user.user_id, true);
+    const result = await requestPasswordReset(user.email);
+    if (result.ok) {
+      setNotice({ severity: "success", kind: "resetRequested", who: user.email });
+    } else {
+      setNotice({ severity: "error", resetError: result.error });
+    }
+    markBusy(user.user_id, false);
   }
 
   return (
@@ -292,9 +313,9 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
                     <TableCell align="right">
                       <Button
                         size="small"
-                        href={`${RESET_PASSWORD_PATH}?userId=${u.user_id}`}
-                        disabled={terminated}
-                        aria-label={t.actions.resetPassword}
+                        disabled={u.status !== "active" || rowBusy}
+                        onClick={() => void handlePasswordReset(u)}
+                        aria-label={t.actions.resetPasswordFor(who)}
                       >
                         {t.actions.resetPassword}
                       </Button>

@@ -80,6 +80,8 @@ function makeApp() {
         getSettings: async () => ({ ok: false, error: "not_found" } as const),
         invite: async (by) => { invitedBy.push(by); return { ok: true, userId: 9, resent: false }; },
         completeSetup: async () => ({ ok: true }),
+        requestPasswordReset: async () => {},
+        completePasswordReset: async () => ({ ok: true }),
       },
       addenda: {
         addNote: async (_chart: number, by: number | null) => { noteBy.push(by); return { ok: true, noteId: 3 }; },

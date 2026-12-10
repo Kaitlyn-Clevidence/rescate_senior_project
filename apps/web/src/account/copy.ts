@@ -166,3 +166,94 @@ export const inviteCopy: Record<Language, InviteCopy> = {
     },
   },
 }
+
+export interface PasswordResetCopy {
+  requestTitle: string
+  requestIntro: string
+  email: string
+  requestSubmit: string
+  requestSubmitting: string
+  backToLogin: string
+  requestSent: (email: string) => string
+  resetTitle: string
+  resetIntro: string
+  password: string
+  passwordHelp: string
+  confirmPassword: string
+  resetSubmit: string
+  resetSubmitting: string
+  doneTitle: string
+  doneBody: string
+  signIn: string
+  errors: {
+    missingLink: string
+    invalid_or_expired_link: string
+    weak_password: string
+    passwordsDontMatch: string
+    invalid_email: string
+    network_error: string
+    rate_limited: string
+    unknown: string
+  }
+}
+
+export const passwordResetCopy: Record<Language, PasswordResetCopy> = {
+  en: {
+    requestTitle: 'Reset your password',
+    requestIntro: 'Enter your email address and we will send a reset link if an account exists.',
+    email: 'Email',
+    requestSubmit: 'Send reset link',
+    requestSubmitting: 'Sending...',
+    backToLogin: 'Back to login',
+    requestSent: (email) => `If an account exists for ${email}, a password reset link will be sent.`,
+    resetTitle: 'Choose a new password',
+    resetIntro: 'Enter and confirm your new password to finish resetting your account.',
+    password: 'New password',
+    passwordHelp: 'Use at least 12 characters. Passwords must be under 72 bytes.',
+    confirmPassword: 'Confirm new password',
+    resetSubmit: 'Save new password',
+    resetSubmitting: 'Saving...',
+    doneTitle: 'Your password has been changed',
+    doneBody: 'You can now sign in with your new password.',
+    signIn: 'Go to sign in',
+    errors: {
+      missingLink: 'This page needs the link from your password reset email. Open the link from the email again.',
+      invalid_or_expired_link: 'This link has expired or was already used. Request a new password reset link.',
+      weak_password: 'Use at least 12 characters and keep the password under 72 bytes.',
+      passwordsDontMatch: 'The passwords do not match.',
+      invalid_email: 'Please enter a valid email address.',
+      network_error: 'The server could not be reached. Please check your connection and try again.',
+      rate_limited: 'Too many requests. Wait a little and try again.',
+      unknown: 'Something went wrong. Please try again.',
+    },
+  },
+  es: {
+    requestTitle: 'Restablecer su contraseña',
+    requestIntro: 'Ingrese su correo electrónico y enviaremos un enlace si existe una cuenta.',
+    email: 'Correo electrónico',
+    requestSubmit: 'Enviar enlace',
+    requestSubmitting: 'Enviando...',
+    backToLogin: 'Volver al inicio de sesión',
+    requestSent: (email) => `Si existe una cuenta para ${email}, se enviará un enlace para restablecer la contraseña.`,
+    resetTitle: 'Elija una contraseña nueva',
+    resetIntro: 'Ingrese y confirme su nueva contraseña para terminar el restablecimiento.',
+    password: 'Nueva contraseña',
+    passwordHelp: 'Use al menos 12 caracteres. La contraseña debe tener menos de 72 bytes.',
+    confirmPassword: 'Confirme la nueva contraseña',
+    resetSubmit: 'Guardar contraseña nueva',
+    resetSubmitting: 'Guardando...',
+    doneTitle: 'Se cambió su contraseña',
+    doneBody: 'Ahora puede iniciar sesión con su nueva contraseña.',
+    signIn: 'Ir a iniciar sesión',
+    errors: {
+      missingLink: 'Esta página necesita el enlace del correo para restablecer la contraseña. Abra el enlace del correo de nuevo.',
+      invalid_or_expired_link: 'Este enlace venció o ya se usó. Solicite un enlace nuevo para restablecer la contraseña.',
+      weak_password: 'Use al menos 12 caracteres y mantenga la contraseña por debajo de 72 bytes.',
+      passwordsDontMatch: 'Las contraseñas no coinciden.',
+      invalid_email: 'Ingrese un correo electrónico válido.',
+      network_error: 'No se pudo conectar con el servidor. Revise su conexión e inténtelo de nuevo.',
+      rate_limited: 'Demasiadas solicitudes. Espere un momento e inténtelo de nuevo.',
+      unknown: 'Algo salió mal. Inténtelo de nuevo.',
+    },
+  },
+}

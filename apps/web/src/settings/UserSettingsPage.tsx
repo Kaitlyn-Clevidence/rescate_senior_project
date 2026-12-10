@@ -7,8 +7,8 @@
 // include: theme (light or dark), language (en or es), display their email associated, and an option to send a password reset email
 //AccountService.requestReset, MailService, User.languagePreferred
 
-// LATER: the Reset password button will open the separate reset-password page
-// (AccountService.requestReset sends the link through MailService). It does nothing yet.
+// The Reset password button asks the server to email a reset link to the person's own address
+// (AccountService.requestPasswordReset sends it through MailService); the link opens /reset-password.
 
 import { useEffect, useState } from "react";
 import {
@@ -20,6 +20,7 @@ import {
   Divider,
   MenuItem,
   Paper,
+  Snackbar,
   Stack,
   TextField,
   ToggleButton,
@@ -27,6 +28,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useThemePreference, type ThemePreference } from "../theme/useThemePreference";
+import { requestPasswordReset, type PasswordResetRequestError } from "../account/api";
 import { ApiError, getMySettings, type UserSettings } from "./api";
 import { copy, DEFAULT_LANGUAGE, LANGUAGES, type Copy, type Language } from "./copy";
 
@@ -51,6 +53,9 @@ interface UserSettingsPageProps {
   onThemeChange?: (theme: ThemePreference) => void;
 }
 
+// What happened, not its words: the sentence is picked at render so it follows the language.
+type ResetNotice = { sent: true } | { sent: false; error: PasswordResetRequestError };
+
 export default function UserSettingsPage(props: UserSettingsPageProps = {}) {
   const ownTheme = useThemePreference();
   const theme = props.theme ?? ownTheme.theme;
@@ -59,6 +64,8 @@ export default function UserSettingsPage(props: UserSettingsPageProps = {}) {
   const [chosenLanguage, setChosenLanguage] = useState<Language | null>(null);
   const setLanguage = props.onLanguageChange ?? setChosenLanguage;
   const [reloadKey, setReloadKey] = useState(0);
+  const [resetting, setResetting] = useState(false);
+  const [resetNotice, setResetNotice] = useState<ResetNotice | null>(null);
   const [loaded, setLoaded] = useState<{ key: number; settings: UserSettings | null; error: unknown } | null>(null);
 
   const current = loaded !== null && loaded.key === reloadKey ? loaded : null;
@@ -81,6 +88,13 @@ export default function UserSettingsPage(props: UserSettingsPageProps = {}) {
 
     return () => controller.abort();
   }, [reloadKey]);
+
+  async function handleResetPassword(email: string) {
+    setResetting(true);
+    const result = await requestPasswordReset(email);
+    setResetNotice(result.ok ? { sent: true } : { sent: false, error: result.error });
+    setResetting(false);
+  }
 
   return (
     <Container maxWidth="sm" sx={{ py: 3 }}>
@@ -161,12 +175,27 @@ export default function UserSettingsPage(props: UserSettingsPageProps = {}) {
                 {t.userSettings.password}
               </Typography>
               <Box>
-                {/* LATER: goes to the reset-password page. Intentionally empty for now. */}
-                <Button variant="outlined">{t.userSettings.resetPasswordButton}</Button>
+                <Button variant="outlined" disabled={resetting} onClick={() => void handleResetPassword(settings.email)}>
+                  {t.userSettings.resetPasswordButton}
+                </Button>
               </Box>
             </Box>
           </Stack>
         </Paper>
+      )}
+
+      {resetNotice !== null && (
+        <Snackbar open autoHideDuration={6000} onClose={() => setResetNotice(null)}>
+          <Alert severity={resetNotice.sent ? "success" : "error"} onClose={() => setResetNotice(null)}>
+            {resetNotice.sent
+              ? t.notices.resetRequested(settings?.email ?? "")
+              : resetNotice.error === "network_error"
+                ? t.errors.network
+                : resetNotice.error === "rate_limited"
+                  ? t.errors.rateLimited
+                  : t.errors.generic}
+          </Alert>
+        </Snackbar>
       )}
     </Container>
   );

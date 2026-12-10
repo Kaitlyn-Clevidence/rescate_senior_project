@@ -63,6 +63,11 @@ function makeUsers(){
             user.password_hash = details.password_hash;
             user.password_set_at = now;
         },
+        completePasswordReset: async (userId, passwordHash, now) => {
+            const user = users.find((u) => u.user_id === userId)!;
+            user.password_hash = passwordHash;
+            user.password_set_at = now;
+        },
     };
     return {repo, users, tokens};
 }
@@ -74,7 +79,9 @@ function makeMail(){
         sendSetup: async(to, link, language, minutes)=> {
             sent.push({to, link, language, minutes});
         },
-        sendReset: async () => {}
+        sendReset: async(to, link, language, minutes)=> {
+            sent.push({to, link, language, minutes});
+        }
     };
     return {mail, sent};
 }
@@ -83,7 +90,7 @@ function setup(){
     let clock = new Date("2026-11-16T12:00:00Z");
     const {repo, users, tokens} = makeUsers();
     const {mail, sent} = makeMail();
-    const accounts = createAccountService(repo, mail, {appUrl: "http://localhost:5173", setupLinkMinutes: 10, now: ()=>clock,});
+    const accounts = createAccountService(repo, mail, {appUrl: "http://localhost:5173", setupLinkMinutes: 10, resetLinkMinutes: 30, now: ()=>clock,});
 
     const advanceMinutes = (n: number)=> {
         clock = new Date(clock.getTime()+n*60_000);
@@ -210,5 +217,75 @@ describe("AccountService.completeSetup", () => {
     const result = await accounts.completeSetup({token: tokenFrom(sent[0].link), name: "Izzy Sullivan", username: null, phone: null, password: "a".repeat(73),});
 
     expect(result).toEqual({ ok: false, error: "weak_password" });
+  });
+});
+
+describe("AccountService password reset", () => {
+  it("sends a localized reset link only for an active account with a password", async () => {
+    const { accounts, users, tokens, sent, tokenFrom } = setup();
+    await accounts.invite(1, invite);
+    await accounts.completeSetup({
+      token: tokenFrom(sent[0].link), name: "Izzy Sullivan", username: null, phone: null, password: goodPassword,
+    });
+
+    await accounts.requestPasswordReset("  PROVIDER@EXAMPLE.COM ");
+
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject({
+      to: "provider@example.com",
+      language: "es",
+      minutes: 30,
+    });
+    expect(sent[1].link).toMatch(/^http:\/\/localhost:5173\/reset-password\?token=/);
+    const resetToken = tokenFrom(sent[1].link);
+    expect(tokens[1]).toMatchObject({
+      tokenHash: hashToken(resetToken),
+      purpose: "reset",
+      expiresAt: new Date("2026-11-16T12:30:00Z"),
+    });
+    expect(users[0].password_set_at).toBeInstanceOf(Date);
+  });
+
+  it("does not send a reset email for unknown or unfinished accounts", async () => {
+    const { accounts, sent } = setup();
+    await accounts.requestPasswordReset("unknown@example.com");
+    await accounts.invite(1, invite);
+    await accounts.requestPasswordReset(invite.email);
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0].link).toContain("/setup?token=");
+  });
+
+  it("updates the password with a bcrypt hash and consumes the reset link once", async () => {
+    const { accounts, users, sent, tokenFrom } = setup();
+    await accounts.invite(1, invite);
+    await accounts.completeSetup({
+      token: tokenFrom(sent[0].link), name: "Izzy Sullivan", username: null, phone: null, password: goodPassword,
+    });
+    await accounts.requestPasswordReset(invite.email);
+    const token = tokenFrom(sent[1].link);
+    const newPassword = "A much better password";
+
+    expect(await accounts.completePasswordReset({ token, password: newPassword })).toEqual({ ok: true });
+    expect(users[0].password_hash).not.toBe(newPassword);
+    expect(await bcrypt.compare(newPassword, users[0].password_hash!)).toBe(true);
+    expect(await accounts.completePasswordReset({ token, password: newPassword })).toEqual({
+      ok: false, error: "invalid_or_expired_link",
+    });
+  });
+
+  it("does not consume a reset link when the new password is too weak", async () => {
+    const { accounts, sent, tokenFrom } = setup();
+    await accounts.invite(1, invite);
+    await accounts.completeSetup({
+      token: tokenFrom(sent[0].link), name: "Izzy Sullivan", username: null, phone: null, password: goodPassword,
+    });
+    await accounts.requestPasswordReset(invite.email);
+    const token = tokenFrom(sent[1].link);
+
+    expect(await accounts.completePasswordReset({ token, password: "short" })).toEqual({
+      ok: false, error: "weak_password",
+    });
+    expect(await accounts.completePasswordReset({ token, password: goodPassword })).toEqual({ ok: true });
   });
 });

@@ -21,6 +21,8 @@ function buildApp(options: {
     invite: unused,
     completeSetup: unused,
     getSettings: async () => ({ ok: false, error: "not_found" } as const),
+    requestPasswordReset: async () => {},
+    completePasswordReset: unused,
     listUsers: async (actorId) => {
       calls.push(["listUsers", actorId]);
       return options.list ?? { ok: true, users: [] };

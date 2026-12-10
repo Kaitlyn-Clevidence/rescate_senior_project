@@ -7,7 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp, type Repositories } from "../src/http/app.js";
-import type {AccountService, InviteRequest, InviteResult, SetupRequest, SetupResult} from "../src/services/AccountService.js";
+import type {AccountService, CompletePasswordResetRequest, InviteRequest, InviteResult, PasswordResetResult, SetupRequest, SetupResult} from "../src/services/AccountService.js";
 
 // Chart and patient routes aren't used here, so they return nothing
 const unused = async () => { throw new Error("unused"); };
@@ -27,9 +27,12 @@ function makeAccounts() {
   const calls = {
     invites: [] as { invitedBy: number | null; request: InviteRequest }[],
     setups: [] as SetupRequest[],
+    passwordResetRequests: [] as string[],
+    passwordResets: [] as CompletePasswordResetRequest[],
   };
   let inviteResult: InviteResult = { ok: true, userId: 7, resent: false };
   let setupResult: SetupResult = { ok: true };
+  let passwordResetResult: PasswordResetResult = { ok: true };
 
   const accounts: AccountService = {
     listUsers: async () => ({ ok: false, error: "forbidden" } as const),
@@ -38,8 +41,15 @@ function makeAccounts() {
     getSettings: async () => ({ ok: false, error: "not_found" } as const),
     invite: async (invitedBy, request) => { calls.invites.push({ invitedBy, request }); return inviteResult; },
     completeSetup: async (request) => { calls.setups.push(request); return setupResult; },
+    requestPasswordReset: async (email) => { calls.passwordResetRequests.push(email); },
+    completePasswordReset: async (request) => { calls.passwordResets.push(request); return passwordResetResult; },
   };
-  return { accounts, calls, setInviteResult: (r: InviteResult) => (inviteResult = r), setSetupResult: (r: SetupResult) => (setupResult = r), };
+  return {
+    accounts, calls,
+    setInviteResult: (r: InviteResult) => (inviteResult = r),
+    setSetupResult: (r: SetupResult) => (setupResult = r),
+    setPasswordResetResult: (r: PasswordResetResult) => (passwordResetResult = r),
+  };
 }
 
 let app: ReturnType<typeof buildApp>;
@@ -56,6 +66,51 @@ afterEach(async () => {
 
 const invite = { email: "provider@example.com", role: "provider", language: "es" };
 const setup = { token: "abc123", name: "Izzy Sullivan", password: "Rescate is the best" };
+const passwordReset = { token: "abc123", password: "Rescate is the best" };
+
+describe("POST /auth/password-reset/request", () => {
+  it("always gives a generic response and passes the email to the account service", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/auth/password-reset/request",
+      payload: { email: "provider@example.com" },
+    });
+
+    expect(res.statusCode).toBe(202);
+    expect(res.json()).toEqual({
+      message: "If an account exists for that email, a password reset link will be sent.",
+    });
+    expect(fake.calls.passwordResetRequests).toEqual(["provider@example.com"]);
+  });
+
+  it("validates the email before calling the service", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/auth/password-reset/request",
+      payload: { email: "not-an-email" },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(fake.calls.passwordResetRequests).toHaveLength(0);
+  });
+});
+
+describe("POST /auth/password-reset/complete", () => {
+  it("returns 204 after a successful password reset", async () => {
+    const res = await app.inject({ method: "POST", url: "/auth/password-reset/complete", payload: passwordReset });
+
+    expect(res.statusCode).toBe(204);
+    expect(fake.calls.passwordResets).toEqual([passwordReset]);
+  });
+
+  it("returns the reset error for an invalid link", async () => {
+    fake.setPasswordResetResult({ ok: false, error: "invalid_or_expired_link" });
+    const res = await app.inject({ method: "POST", url: "/auth/password-reset/complete", payload: passwordReset });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "invalid_or_expired_link" });
+  });
+});
 
 describe("POST /users/invite", () => {
   it("returns 201 with the new user's id", async () => {

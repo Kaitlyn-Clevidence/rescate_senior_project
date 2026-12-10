@@ -1,0 +1,14 @@
+localhost {
+    bind 127.0.0.1 [::1]
+	header Strict-Transport-Security "max-age=31536000"
+
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	handle {
+		root * apps/web/dist
+		try_files {path} /index.html
+		file_server
+	}
+}

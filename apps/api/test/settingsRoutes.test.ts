@@ -36,6 +36,7 @@ function makeService(initial: User[]) {
     saveToken: unused,
     consumeToken: unused,
     completeSetup: unused,
+    completePasswordReset: unused,
     findById: unused,
     findByIds: unused,
     listActive: unused,
@@ -45,7 +46,7 @@ function makeService(initial: User[]) {
     setActive: unused,
     findAccountById: async (id) => initial.find((u) => u.user_id === id),
   };
-  return createAccountService(users, {} as MailService, { appUrl: "http://localhost:5173", setupLinkMinutes: 60 });
+  return createAccountService(users, {} as MailService, { appUrl: "http://localhost:5173", setupLinkMinutes: 60, resetLinkMinutes: 60 });
 }
 
 const nina = user({ user_id: 2, email: "nina@x.org", name: "Nina Nurse", language_preferred: "es" });

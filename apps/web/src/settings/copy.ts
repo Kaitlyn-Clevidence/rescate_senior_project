@@ -47,6 +47,7 @@ export interface Copy {
   };
   actions: {
     resetPassword: string;
+    resetPasswordFor: (who: string) => string;
     remove: string;
     editFor: (who: string) => string;
     removeFor: (who: string) => string;
@@ -59,6 +60,7 @@ export interface Copy {
   };
   notices: {
     roleChanged: (who: string, role: string) => string;
+    resetRequested: (who: string) => string;
     removed: (who: string) => string;
   };
   errors: {
@@ -67,6 +69,7 @@ export interface Copy {
     notFound: string;
     cannotModifySelf: string;
     network: string;
+    rateLimited: string;
     generic: string;
     retry: string;
   };
@@ -117,6 +120,7 @@ const en: Copy = {
   },
   actions: {
     resetPassword: "Reset password",
+    resetPasswordFor: (who) => `Send password reset email to ${who}`,
     remove: "Remove",
     editFor: (who) => `Edit password for ${who}`,
     removeFor: (who) => `Remove ${who}`,
@@ -130,6 +134,7 @@ const en: Copy = {
   },
   notices: {
     roleChanged: (who, role) => `${who} is now ${role}.`,
+    resetRequested: (who) => `Password reset email request submitted for ${who}.`,
     removed: (who) => `${who} was removed.`,
   },
   errors: {
@@ -138,6 +143,7 @@ const en: Copy = {
     notFound: "That user no longer exists. The list will refresh.",
     cannotModifySelf: "You cannot change or remove your own account.",
     network: "Could not reach the server. Check your connection and try again.",
+    rateLimited: "Too many reset requests. Wait a little and try again.",
     generic: "Something went wrong. Please try again.",
     retry: "Retry",
   },
@@ -175,6 +181,7 @@ const es: Copy = {
   theme: { label: "Tema", system: "Auto", light: "Claro", dark: "Oscuro" },
   actions: {
     resetPassword: "Restablecer contraseña",
+    resetPasswordFor: (who) => `Enviar correo para restablecer la contraseña a ${who}`,
     remove: "Eliminar",
     editFor: (who) => `Editar la contraseña de ${who}`,
     removeFor: (who) => `Eliminar a ${who}`,
@@ -196,6 +203,7 @@ const es: Copy = {
   },
   notices: {
     roleChanged: (who, role) => `${who} ahora tiene el rol: ${role}.`,
+    resetRequested: (who) => `Se solicitó enviar un correo para restablecer la contraseña a ${who}.`,
     removed: (who) => `Se eliminó a ${who}.`,
   },
   errors: {
@@ -204,6 +212,7 @@ const es: Copy = {
     notFound: "Ese usuario ya no existe. La lista se actualizará.",
     cannotModifySelf: "No puede cambiar ni eliminar su propia cuenta.",
     network: "No se pudo conectar con el servidor. Revise su conexión e inténtelo de nuevo.",
+    rateLimited: "Demasiadas solicitudes para restablecer la contraseña. Espere un momento e inténtelo de nuevo.",
     generic: "Ocurrió un problema. Inténtelo de nuevo.",
     retry: "Reintentar",
   },

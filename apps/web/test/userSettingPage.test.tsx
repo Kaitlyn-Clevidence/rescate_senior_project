@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
+import { requestPasswordReset } from "../src/account/api";
 import { ApiError, getMySettings, type UserSettings } from "../src/settings/api";
 import UserSettingsPage from "../src/settings/UserSettingsPage";
 
@@ -26,13 +27,17 @@ vi.mock("../src/theme/useThemePreference", () => ({
   useThemePreference: () => ({ theme: "system", setTheme }),
 }));
 
+vi.mock("../src/account/api", () => ({ requestPasswordReset: vi.fn() }));
+
 const mockedGet = vi.mocked(getMySettings);
+const mockedReset = vi.mocked(requestPasswordReset);
 
 const nina: UserSettings = { email: "nina@x.org", name: "Nina Nurse", role: "provider", language: "en" };
 
 beforeEach(() => {
   mockedGet.mockReset().mockResolvedValue(nina);
   setTheme.mockReset();
+  mockedReset.mockReset().mockResolvedValue({ ok: true });
 });
 afterEach(cleanup);
 
@@ -76,15 +81,34 @@ describe("UserSettingsPage", () => {
     expect(setTheme).toHaveBeenCalledWith("dark");
   });
 
-  it("has a Reset password button that does nothing yet", async () => {
+  it("asks for a reset email to the person's own address and says so", async () => {
     render(<UserSettingsPage />);
     await screen.findByText("nina@x.org");
 
-    const button = screen.getByRole("button", { name: "Reset password" });
+    await userEvent.click(screen.getByRole("button", { name: "Reset password" }));
 
-    expect(button).toBeEnabled();
-    await userEvent.click(button); // must not throw or navigate
-    expect(screen.getByText("nina@x.org")).toBeInTheDocument();
+    expect(mockedReset).toHaveBeenCalledExactlyOnceWith("nina@x.org");
+    expect(await screen.findByText(/Password reset email request submitted for nina@x.org/)).toBeInTheDocument();
+  });
+
+  it("shows why the reset request failed, in the language picked", async () => {
+    mockedReset.mockResolvedValue({ ok: false, error: "rate_limited" });
+    const { rerender } = render(<UserSettingsPage language="en" />);
+    await screen.findByText("nina@x.org");
+    await userEvent.click(screen.getByRole("button", { name: "Reset password" }));
+    expect(await screen.findByText(/Too many reset requests/)).toBeInTheDocument();
+
+    rerender(<UserSettingsPage language="es" />);
+    expect(await screen.findByText(/Demasiadas solicitudes/)).toBeInTheDocument();
+  });
+
+  it("shows a network problem when the reset request cannot reach the server", async () => {
+    mockedReset.mockResolvedValue({ ok: false, error: "network_error" });
+    render(<UserSettingsPage />);
+    await screen.findByText("nina@x.org");
+    await userEvent.click(screen.getByRole("button", { name: "Reset password" }));
+
+    expect(await screen.findByText(/Could not reach the server/)).toBeInTheDocument();
   });
 
   it("shows an error with a Retry button when the settings cannot be loaded", async () => {
