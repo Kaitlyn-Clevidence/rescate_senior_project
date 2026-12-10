@@ -72,7 +72,11 @@ jobs:
         env:
           MYSQL_PWD: ci_password
         run: |
-          sudo apt-get install -y mysql-client
+          # The runner image already ships the mysql client. Installing the
+          # mysql-client package tries to upgrade the preinstalled mysql-server
+          # too, and that upgrade fails, so only install the client binary if
+          # it is missing.
+          command -v mysql >/dev/null || sudo apt-get install -y mysql-client-core
           for f in apps/api/migrations/*.sql; do
             echo "Applying $f"
             mysql -h 127.0.0.1 -uroot --default-character-set=utf8mb4 rescate < "$f"
