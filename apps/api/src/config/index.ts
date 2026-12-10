@@ -1,6 +1,6 @@
 // Author(s): Kaitlyn Clevidence, Isabel Sullivan
 // Start date: 2026-11-07
-// Last updated: 2026-11-28
+// Last updated: 2026-12-08
 // P5: MVP
 // Purpose: only file that reads env variables; fails if something is missing 
 
@@ -17,6 +17,9 @@ export const config = {
     user: required('DB_USER'),
     password: required('DB_PASSWORD'),
     database: required('DB_NAME'),
+    //optional: path to MySQL ca certificate. When this is set the api connects
+    //To mysql over TLS. When unset, it connects like before
+    sslCaPath: process.env.DB_SSL_CA_PATH || undefined
   },
   port: Number(process.env.API_PORT || 3000),
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',

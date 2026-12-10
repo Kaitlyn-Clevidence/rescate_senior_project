@@ -111,6 +111,44 @@ Open **http://localhost:5173**. The web app sends `/api/...` requests to the API
 
 **Quick checks:** the API requires a login, so `http://127.0.0.1:3000/charts` answers `{"error":"unauthenticated"}` until you are signed in. That answer means the API is up. Mailpit (the fake inbox) is at `http://localhost:8025`.
 
+## Encryption (HTTPS and database TLS)
+
+### Before you start
+Install Caddy (only needed for the HTTPS demo):
+- Windows: open a terminal and run `winget install CaddyServer.Caddy`
+- Mac: open a terminal and run `brew install caddy`
+
+Then close VS Code completely and reopen it. To check that it worked, run
+`caddy version`. You should see a version number.
+If it says "not recognized", restart your computer.
+
+### Database TLS (required)
+MySQL refuses unencrypted connections (`--require-secure-transport=ON` in
+`docker-compose.yml`). After `docker compose up -d`, copy MySQL's certificate once:
+
+    mkdir certs
+    docker compose cp db:/var/lib/mysql/ca.pem ./certs/ca.pem
+
+Then add to `.env`:
+
+    DB_SSL_CA_PATH=../../certs/ca.pem
+
+`certs/` is gitignored. If you reset the database (`docker compose down -v`),
+MySQL makes a new certificate, so copy it again.
+
+### HTTPS (optional, for demos)
+1. Install Caddy: `winget install CaddyServer.Caddy` (Windows) or `brew install caddy` (Mac)
+2. In `.env` set `CORS_ORIGIN=https://localhost`, `APP_URL=https://localhost`, `NODE_ENV=production`
+3. Build the web app: `cd apps/web && npm run build`
+4. Start the API as usual, then from the repo root: `caddy run --config Caddyfile`
+5. Open `https://localhost` (accept the certificate prompt the first time)
+
+Switch `.env` back to the `http://localhost:5173` values for normal `npm run dev`.
+Rebuild the web app after frontend changes.
+
+### At rest
+Run the database and attachments on an encrypted disk. Example: Windows device encryption settings: Set to ON.
+
 ## Logging in
 
 Every route except login and account setup needs a logged-in user.
