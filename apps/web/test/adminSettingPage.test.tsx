@@ -10,7 +10,13 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { ApiError, changeRole, listUsers, removeUser, type AdminUser } from "../src/settings/api";
+import { requestPasswordReset } from "../src/account/api";
 import AdminSettingsPage from "../src/settings/AdminSettingsPage";
+
+vi.mock("../src/account/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/account/api")>();
+  return { ...actual, requestPasswordReset: vi.fn() };
+});
 
 vi.mock("../src/settings/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/settings/api")>();
@@ -20,6 +26,7 @@ vi.mock("../src/settings/api", async (importOriginal) => {
 const mockedList = vi.mocked(listUsers);
 const mockedChangeRole = vi.mocked(changeRole);
 const mockedRemove = vi.mocked(removeUser);
+const mockedRequestPasswordReset = vi.mocked(requestPasswordReset);
 
 const users: AdminUser[] = [
   { user_id: 1, name: "Ada Admin", email: "ada@x.org", role: "admin", status: "active" },
@@ -32,6 +39,7 @@ beforeEach(() => {
   mockedList.mockReset().mockResolvedValue(users);
   mockedChangeRole.mockReset().mockResolvedValue(undefined);
   mockedRemove.mockReset().mockResolvedValue(undefined);
+  mockedRequestPasswordReset.mockReset().mockResolvedValue({ ok: true });
 });
 afterEach(cleanup);
 
@@ -54,13 +62,23 @@ describe("AdminSettingsPage", () => {
     expect(screen.getByRole("link", { name: "Invite new user" })).toHaveAttribute("href", "/invite");
   });
 
-  it("points Reset password at the reset-password page for that user", async () => {
+  it("requests a password reset email for the selected user", async () => {
     render(<AdminSettingsPage />);
-    await screen.findByText("Nina Nurse");  const row = (await screen.findByText("Nina Nurse")).closest("tr")!;  // use Nina's real email from your fixture "nina@example.test"
-    const link = within(row).getByRole("link", { name: "Reset password" });
+    const row = (await screen.findByText("Nina Nurse")).closest("tr")!;
+    await userEvent.click(within(row).getByRole("button", { name: "Send password reset email to Nina Nurse" }));
 
-  expect(link).toHaveAttribute("href", "/resetPassword?userId=2");  // use Nina's real user_id
-});
+    expect(mockedRequestPasswordReset).toHaveBeenCalledWith("nina@x.org");
+    expect(await screen.findByText("Password reset email request submitted for nina@x.org.")).toBeInTheDocument();
+  });
+
+  it("shows an error when the reset request cannot reach the server", async () => {
+    mockedRequestPasswordReset.mockResolvedValue({ ok: false, error: "network_error" });
+    render(<AdminSettingsPage />);
+    const row = (await screen.findByText("Nina Nurse")).closest("tr")!;
+    await userEvent.click(within(row).getByRole("button", { name: "Send password reset email to Nina Nurse" }));
+
+    expect(await screen.findByText("Could not reach the server. Check your connection and try again.")).toBeInTheDocument();
+  });
 
   it("changes a role from the dropdown and confirms it", async () => {
     render(<AdminSettingsPage />);
@@ -118,6 +136,9 @@ describe("AdminSettingsPage", () => {
 
     expect(screen.getByRole("button", { name: "Remove Gus Gone" })).toBeDisabled();
     expect(screen.getByRole("combobox", { name: "Role for Gus Gone" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Send password reset email to Gus Gone" })).toBeDisabled();
+    const invitedRow = screen.getByText("Not set up yet").closest("tr")!;
+    expect(within(invitedRow).getByRole("button", { name: "Send password reset email to new@x.org" })).toBeDisabled();
   });
 
   it("shows a message and a working Retry when the list cannot be loaded", async () => {

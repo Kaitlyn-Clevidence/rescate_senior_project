@@ -39,9 +39,9 @@ import {
 } from "@mui/material";
 import { useThemePreference, type ThemePreference } from "../theme/useThemePreference";
 import { ApiError, changeRole, listUsers, removeUser, ROLES, type AdminUser, type Role, type UserStatus } from "./api";
+import { requestPasswordReset } from "../account/api";
 import { copy, DEFAULT_LANGUAGE, LANGUAGES, type Copy, type Language } from "./copy";
 
-const RESET_PASSWORD_PATH = "/resetPassword";
 const INVITE_PATH = "/invite";
 
 const STATUS_COLOR: Record<UserStatus, "success" | "warning" | "default"> = {
@@ -155,6 +155,20 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
     } finally {
       markBusy(user.user_id, false);
     }
+  }
+
+  async function handlePasswordReset(user: AdminUser) {
+    markBusy(user.user_id, true);
+    const result = await requestPasswordReset(user.email);
+    if (result.ok) {
+      setNotice({ severity: "success", message: t.notices.resetRequested(user.email) });
+    } else {
+      const message = result.error === "network_error"
+        ? t.errors.network
+        : result.error === "rate_limited" ? t.errors.rateLimited : t.errors.generic;
+      setNotice({ severity: "error", message });
+    }
+    markBusy(user.user_id, false);
   }
 
   return (
@@ -284,9 +298,9 @@ export default function AdminSettingsPage(props: AdminSettingsPageProps = {}) {
                     <TableCell align="right">
                       <Button
                         size="small"
-                        href={`${RESET_PASSWORD_PATH}?userId=${u.user_id}`}
-                        disabled={terminated}
-                        aria-label={t.actions.resetPassword}
+                        disabled={u.status !== "active" || rowBusy}
+                        onClick={() => void handlePasswordReset(u)}
+                        aria-label={t.actions.resetPasswordFor(who)}
                       >
                         {t.actions.resetPassword}
                       </Button>
