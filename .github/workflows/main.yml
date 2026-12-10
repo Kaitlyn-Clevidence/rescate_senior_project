@@ -49,12 +49,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: api-coverage
-          path: apps/api/coverage
-
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -91,6 +85,14 @@ jobs:
           RUN_DB_TESTS: 1
         run: npm run test:coverage
 
+      # after the tests so the coverage folder exists; always() keeps the
+      # report even when a test fails
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: api-coverage
+          path: apps/api/coverage
+
   web:
     name: Web (lint, build, tests)
     runs-on: ubuntu-latest
@@ -108,12 +110,6 @@ jobs:
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
 
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: web-coverage
-          path: apps/web/coverage
-
       - run: npm ci
 
       - name: Lint
@@ -125,3 +121,11 @@ jobs:
 
       - name: Test
         run: npm run test:coverage
+
+      # after the tests so the coverage folder exists; always() keeps the
+      # report even when a test fails
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: web-coverage
+          path: apps/web/coverage

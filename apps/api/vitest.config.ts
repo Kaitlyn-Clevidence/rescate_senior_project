@@ -10,6 +10,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
+    // bcrypt hashing is slow under coverage with many parallel workers
+    testTimeout: 20000,
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
