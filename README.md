@@ -113,7 +113,7 @@ Open **http://localhost:5173**. The web app sends `/api/...` requests to the API
 
 ## Logging in
 
-Every route except login, account setup, password-reset requests, and password reset link completion needs a logged-in user.
+Every route except login, account setup, and password-reset needs a logged-in user.
 
 1. Make sure every migration has run (setup step 4), including `0010_sessions.sql` (sessions) and `0006_age_glucose_audit.sql` (audit log).
 2. Create the first admin. From `apps/api`, with your own email:
