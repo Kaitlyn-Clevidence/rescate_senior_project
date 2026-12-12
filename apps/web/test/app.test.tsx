@@ -96,9 +96,7 @@ describe('navigation menus', () => {
 
     const navigation = screen.getByRole('navigation', { name: 'Open navigation menu' })
     expect(navigation).toHaveAttribute('data-state', 'open')
-    //expect(within(navigation).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
     expect(within(navigation).getByRole('button', { name: 'New Chart' })).toBeEnabled()
-    expect(within(navigation).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
     expect(within(navigation).getByRole('button', { name: 'Insights' })).toBeEnabled()
 
     await user.click(within(navigation).getByRole('button', { name: 'New Chart' }))

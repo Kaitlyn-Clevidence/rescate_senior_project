@@ -139,9 +139,6 @@ export function useAppMenus({ session, language, onLogout, onSelectView }: AppMe
               {text.invite}
             </a>
           )}
-          <a className="dropdown-link" href={settingsTarget} onClick={() => setNavigationMenuState('closing')}>
-            {text.settings}
-          </a>
         </Box>
       )}
     </div>
